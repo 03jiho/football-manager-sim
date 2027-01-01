@@ -108,7 +108,7 @@ export function advise(m: Match, team: 0 | 1, when: When): { tone: Tone; seen: s
   const dn = S.data.draft ? '' : derby(S.data.id, O.data.id); if (dn && when === 'pre') seen.push(`오늘은 ${dn}입니다.`);
   if (when === 'pre') {
     const old = former(m, team)[0]; if (old) seen.push(`${last(old.d)}에게는 전 소속팀 경기입니다.`);
-    const best = O.ps.slice(1).sort((x, y) => y.d.ca - x.d.ca)[0], fresh = by((p) => p.cond), q = preSit(m, team); seen.push(q === 'fav' ? '오늘은 우리가 유리합니다.' : q === 'under' ? '상대가 강합니다. 애들이 좀 굳어 있네요.' : '전력은 엇비슷합니다.', `저쪽은 ${O.tac.base}로 나옵니다. ${last(best.d)}만큼은 놓치면 안 됩니다.`); const heavy = fresh.filter((p) => p.cond < 0.32); if (heavy.length) seen.push(`컨디션이 나쁜 선수: ${nm(heavy.slice(0, 3))}.`); const top = fresh.filter((p) => p.cond >= 0.85); if (top.length) seen.push(`컨디션이 최상인 선수: ${nm(top.slice(0, 3))}.`);
+    const best = O.ps.slice(1).sort((x, y) => y.d.ca - x.d.ca)[0], fresh = by((p) => p.cond), q = preSit(m, team); seen.push(q === 'fav' ? '전력은 우리가 앞섭니다.' : q === 'under' ? '상대가 강합니다. 애들이 좀 굳어 있네요.' : '전력은 엇비슷합니다.', `저쪽은 ${O.tac.base}로 나옵니다. ${last(best.d)}만큼은 놓치면 안 됩니다.`); const heavy = fresh.filter((p) => p.cond < 0.32); if (heavy.length) seen.push(`컨디션이 나쁜 선수: ${nm(heavy.slice(0, 3))}.`); const top = fresh.filter((p) => p.cond >= 0.85); if (top.length) seen.push(`컨디션이 최상인 선수: ${nm(top.slice(0, 3))}.`);
     return { tone, seen, why: { praise: '칭찬 한마디면 충분할 것 같습니다.', calm: '들뜨지 말고 차분하게 시작하자고 말해 주시죠.', fire: '초반부터 밀어붙이게 하시죠.', demand: '방심하지 말라고 한마디만 해 주시면 됩니다.', anger: '', trust: '부담 갖지 말라고 말해 주시면 됩니다.' }[tone] };
   }
   seen.push(a.xg > b.xg + 0.3 ? `슛은 ${a.shots} 대 ${b.shots}이고, 기회는 우리가 더 좋았습니다.` : b.xg > a.xg + 0.3 ? `슛은 ${a.shots} 대 ${b.shots}이고, 위험한 장면은 상대가 더 많았습니다.` : `슛은 ${a.shots} 대 ${b.shots}이고, 기회의 질은 비슷했습니다.`);

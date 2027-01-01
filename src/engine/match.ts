@@ -295,7 +295,8 @@ export class Match {
   private kickPos(t: 0 | 1, i: number): [number, number] {
     if (!i) return [this.fx(t, 5), H / 2];
     const s = SHAPES[this.sides[t].tac.base][i - 1];
-    return [this.fx(t, 16 + s[1] * 34), this.fy(t, H / 2 + s[2] * 27)];
+    const y = s[2] * 27, out = this.dead?.kind === 'kick' && this.dead.team !== t && Math.abs(y) < 10.8, x = 16 + s[1] * (out ? 25.5 : 34); // 공을 차지 않는 팀의 가운데 선수들은 센터서클 밖에 줄지어 선다
+    return [this.fx(t, x), this.fy(t, H / 2 + y)];
   }
   private near(t: number, x: number, y: number, gk = false): P {
     let b: P | null = null, d = 1e9;

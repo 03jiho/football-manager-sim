@@ -156,3 +156,10 @@ img.fc{--z:1.95;--r:3px;border:0!important;border-radius:0!important;transform:s
 /* 벤치 칸이 좁으면 컨디션 글자 대신 이름 옆 색 점만 보인다 */
 .subs .bl{container-type:inline-size}@container (max-width:138px){.seats .subs .bl>span{grid-template-columns:minmax(0,1fr) 9px;gap:4px;font-size:13px;letter-spacing:-.5px}.subs .bl>span img{display:none}.subs .bl>span small{width:9px;height:9px;border-radius:50%;background:#9a9186;font-size:0;overflow:hidden}.subs .bl>span small.c3{background:#2fd07c}.subs .bl>span small.c2{background:#b4dd62}.subs .bl>span small.c0{background:#f08a20}}
 @media(min-width:901px) and (min-height:761px) and (max-height:820px){.seats .seat2 img{width:72px;height:86px}}
+.gol.low{top:auto;bottom:calc(var(--sq,0px) + 74px)}@media(max-width:900px){.gol.low{top:auto;bottom:64px}}
+.seg button.on{background:#3a4d78;border-color:#6f86b8;color:#fff}.sdr .note{margin:14px 0 0}
+.cap.big #tl{display:none}@media(min-width:901px) and (max-width:1700px){.play:not(.shut) .cap #tl{display:none}}
+.says button,.pickme,.rsel span{word-break:keep-all}.say .spc small{display:table;margin-bottom:5px}@media(max-width:480px){.lin .rsel span{font-size:12.5px;letter-spacing:-.4px;overflow-wrap:anywhere}}
+.cap p{word-break:keep-all}@media(min-width:901px) and (max-width:1700px){.play:not(.shut) .cap.big{font-size:15px;gap:8px}.play:not(.shut) .cap.big p{font-size:15px;white-space:normal;line-height:1.25;max-height:38px;text-wrap:balance}}
+@media(min-width:1200px){.play.shut #tip{width:clamp(200px,16.2vw,320px)}}
+.swt{white-space:nowrap}@media(min-width:901px) and (max-width:1240px){.play:not(.shut) .tools button[data-tab=opp] span{display:none}}
