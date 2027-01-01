@@ -320,7 +320,7 @@ export class Match {
     const v = this.review!, t = v.team, o = (1 - t) as 0 | 1, S = this.sides[t], p = this.who(v.p), name = p?.d.name ?? '선수'; this.review = null; this.dead = null;
     if (v.what === 'goal') {
       if (v.keep) { this.ev(t, 'var', `${v.why === 'foul' ? '반칙 없음.' : '온사이드!'} ${name}의 골, 인정됩니다!`); this.cheer(t, v.p, v.a); return this.kickoff(o); }
-      this.shotLog[this.shotLog.length - 1].end = 'off'; S.st.goals--; if (v.why === 'foul') S.st.fouls++; else S.st.offsides++; if (v.head) S.st.headGoals--; if (v.set) S.st.setGoals--; if (p) { p.goals--; p.rating -= 1; } const a = this.who(v.a); if (a) { a.rating -= 0.5; a.assists--; } this.sides[o].ps[0].rating += 0.25;
+      const z = this.shotLog[this.shotLog.length - 1]; z.end = 'off'; S.st.goals--; /* 취소된 골은 실제 기록처럼 슛에도 넣지 않는다 */ S.st.shots--; S.st.sot--; S.st.xg = Math.max(0, S.st.xg - z.xg); if (p) p.shots--; if (S.seg.shots > 0) { S.seg.shots--; S.seg.xg = Math.max(0, S.seg.xg - z.xg); } if (v.why === 'foul') S.st.fouls++; else S.st.offsides++; if (v.head) S.st.headGoals--; if (v.set) S.st.setGoals--; if (p) { p.goals--; p.rating -= 1; } const a = this.who(v.a); if (a) { a.rating -= 0.5; a.assists--; } this.sides[o].ps[0].rating += 0.25;
       for (const q of S.ps) q.mood = clamp(q.mood - 0.25, -1, 1); for (const q of this.sides[o].ps) q.mood = clamp(q.mood + 0.15, -1, 1);
       this.ev(t, 'var', `골 취소! ${v.why === 'foul' ? '골 직전 공격자 반칙입니다.' : '간발의 차이로 오프사이드.'} ${this.score()}`); return this.setDead('free', o, v.x, v.y, 12);
     }

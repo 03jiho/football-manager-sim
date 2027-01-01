@@ -11,7 +11,7 @@ export interface Reply { id: number; feel: Feel; text: string }
 export interface Talk { team: 0 | 1; when: When; tone: Tone; say: string; replies: Reply[]; ones: (Reply & { kind: One; say: string })[] }
 export const TONES: Record<Tone, string> = { praise: '칭찬한다', calm: '차분히 정리한다', fire: '불을 붙인다', demand: '더 요구한다', anger: '크게 질책한다', trust: '믿음을 준다' };
 export const ONES: Record<One, string> = { lift: '따로 칭찬', push: '자극 주기', ease: '부담 덜어주기' };
-export const FEELS: Record<Feel, { name: string; d: number }> = { blaze: { name: '투지가 오름', d: 0.7 }, up: { name: '자신감', d: 0.45 }, focus: { name: '집중', d: 0.2 }, flat: { name: '덤덤함', d: 0 }, worry: { name: '부담', d: -0.22 }, upset: { name: '불만', d: -0.42 } };
+export const FEELS: Record<Feel, { name: string; d: number }> = { blaze: { name: '투지', d: 0.7 }, up: { name: '자신감', d: 0.45 }, focus: { name: '집중', d: 0.2 }, flat: { name: '덤덤함', d: 0 }, worry: { name: '부담', d: -0.22 }, upset: { name: '불만', d: -0.42 } };
 
 const SITS: Sit[] = ['big', 'lead', 'levelGood', 'level', 'levelBad', 'behindGood', 'behind', 'bad'];
 export function situation(m: Match, team: 0 | 1): Sit {
