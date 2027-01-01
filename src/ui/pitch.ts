@@ -26,7 +26,8 @@ export class Pitch {
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
     this.k = Math.min(w / (W + 10), (h - this.top - this.bottom) / (H + 5.8)); const k = this.k; this.ox = (w - W * k) / 2; this.oy = this.top + (h - this.top - this.bottom - H * k) / 2;
-    const key = [w, h, dpr, this.top, this.bottom, m.sides[0].data.id, m.sides[1].data.id].join(); if (this.bgKey !== key) { this.bgKey = key; this.stadium(w, h, dpr, [cheer(kit(m, 0)[0]), cheer(kit(m, 1)[0])]); } c.drawImage(this.bg!, 0, 0, w, h); this.stir(m, [cheer(kit(m, 0)[0]), cheer(kit(m, 1)[0])]);
+    const key = [w, h, dpr, this.top, this.bottom, m.sides[0].data.id, m.sides[1].data.id].join(); if (this.bgKey !== key) { this.bgKey = key; this.stadium(w, h, dpr, [cheer(kit(m, 0)[0]), cheer(kit(m, 1)[0])]); }
+    c.save(); this.shoot(m, w, h); c.drawImage(this.bg!, 0, 0, w, h); this.stir(m, [cheer(kit(m, 0)[0]), cheer(kit(m, 1)[0])]);
     const mix = (p: number, q: number) => p + (q - p) * u;
     this.ease(m, a, b, mix, at); const x0 = (i: number) => this.sx[i], y0 = (i: number) => this.sy[i], ex = this.ex, ids = m.sides.flatMap((s) => s.ps.map((p) => p.d.id)); ex.step(m, x0, y0, Math.max(0, at - this.lastAt)); this.lastAt = at;
     const r = Math.max(9, 1.36 * k), fx = new Float32Array(22), fy = new Float32Array(22); for (let i = 0; i < 22; i++) { const e = ex.at(i), s = ex.shift(i, ids[i]); fx[i] = e ? e[0] : x0(i) + s[0]; fy[i] = e ? e[1] : y0(i) + s[1]; } this.apart(m, fx, fy, partying(m) || m.over ? Math.min(4, (1.5 * r) / k) : 2.3);
@@ -46,7 +47,15 @@ export class Pitch {
     trail.push([bx, by, z]); if (trail.length > 14) trail.shift();
     if (m.flight) for (let i = 1; i < trail.length; i++) { const [x0, y0, z0] = trail[i - 1], [x1, y1, z1] = trail[i]; if (Math.hypot(x1 - x0, y1 - y0) > 6) continue; c.strokeStyle = `rgba(255,255,255,${i / 22})`; c.lineWidth = i / 5; c.beginPath(); c.moveTo(this.X(x0), this.Y(y0 - z0 * 0.8)); c.lineTo(this.X(x1), this.Y(y1 - z1 * 0.8)); c.stroke(); }
     c.fillStyle = '#0005'; c.beginPath(); c.ellipse(this.X(bx + z * 0.25), this.Y(by) + 2, 0.5 * k, 0.28 * k, 0, 0, 7); c.fill();
-    c.fillStyle = '#fff'; c.strokeStyle = '#222'; c.lineWidth = 1.2; c.beginPath(); c.arc(this.X(bx), this.Y(by - z * 0.8), Math.max(3.2, 0.5 * k) * (1 + z * 0.06), 0, 7); c.fill(); c.stroke();
+    c.fillStyle = '#fff'; c.strokeStyle = '#222'; c.lineWidth = 1.2; c.beginPath(); c.arc(this.X(bx), this.Y(by - z * 0.8), Math.max(3.2, 0.5 * k) * (1 + z * 0.06), 0, 7); c.fill(); c.stroke(); c.restore();
+  }
+  /** 골이 들어가면 중계 카메라처럼 넣은 선수에게 다가갔다가, 기쁨이 잦아들면 다시 물러난다 */
+  private cam = { x: W / 2, y: H / 2, z: 1, t: 0, cx: 0, cy: 0, my: 0, w: 0, seen: -1 };
+  private shoot(m: Match, w: number, h: number) {
+    const q = this.cam, g = partying(m), now = performance.now(), d = Math.min(0.1, (now - q.t) / 1000); const i = g ? m.sides[g.team].ps.findIndex((p) => p.d.id === g.p) : -1, j = g ? g.team * 11 + i : -1, u = g ? (m.tickN - g.at) * 0.2 : 0;
+    const on = !!g && i >= 0 && u > 0.6 && g.kind !== 'grab' && now - q.t < 400 && q.seen !== g.at && !matchMedia('(prefers-reduced-motion:reduce)').matches, x = on ? this.sx[j] : W / 2, y = on ? this.sy[j] : H / 2, k = 1 - Math.exp(-d * (on ? 1.7 : 2.2)); if (now - q.t > 400) { /* 장면을 건너뛰었거나 다시보기를 마쳤으면 전체 화면으로 돌아와 다시 확대하지 않는다 */ q.z = 1; if (g && u > 2) q.seen = g.at; } q.t = now; if (on && q.z < 1.02) { q.x = this.sx[j]; q.y = this.sy[j]; } if (on) { const f = 1 - Math.exp(-d * 3.5); q.x += (x - q.x) * f; q.y += (y - q.y) * f; } q.z += ((on ? (w < 700 ? 1.95 : 1.65) : 1) - q.z) * k; if (!on && q.z < 1.004) q.z = 1;
+    const Z = q.z, my = this.top + (h - this.top - this.bottom) / 2, vw = w / 2 / Z, vh = (h - this.top - this.bottom) / 2 / Z, lim = (v: number, a: number, b: number) => (a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v))); q.w = w; q.my = my; if (Z === 1) { q.cx = w / 2; q.cy = my; return; }
+    q.cx = lim(this.X(q.x), vw, w - vw); q.cy = lim(this.Y(q.y), this.top + vh, h - this.bottom - vh); const c = this.c; c.translate(w / 2, my); c.scale(Z, Z); c.translate(-q.cx, -q.cy);
   }
   /** 화면에 보이는 자리와 속도. 경기 계산은 0.2초마다 한 번이라 그대로 그리면 급히 서거나 방향을 틀 때 끊겨 보인다. 속도까지 이어 주는 용수철로 따라가게 한다 */
   private sx = new Float32Array(22); private sy = new Float32Array(22); private sv = new Float32Array(22); private sw = new Float32Array(22); private eased: Match | null = null; private easedAt = 0; private easedHalf = 0; private who: number[] = [];
@@ -201,5 +210,5 @@ export class Pitch {
     for (const x of [-2.1, W]) { c.fillStyle = '#ffffff2e'; c.fillRect(this.X(x), this.Y(30.34), 2.1 * k, 7.32 * k); c.strokeStyle = '#ffffff55'; c.lineWidth = 0.7; for (let y = 0; y <= 12; y++) { c.beginPath(); c.moveTo(this.X(x), this.Y(30.34 + (y * 7.32) / 12)); c.lineTo(this.X(x + 2.1), this.Y(30.34 + (y * 7.32) / 12)); c.stroke(); } for (let y = 0; y <= 4; y++) { c.beginPath(); c.moveTo(this.X(x + (y * 2.1) / 4), this.Y(30.34)); c.lineTo(this.X(x + (y * 2.1) / 4), this.Y(37.66)); c.stroke(); } c.strokeStyle = '#fff'; c.lineWidth = Math.max(2, 0.22 * k); R(x, 30.34, 2.1, 7.32); }
     c.strokeStyle = '#ffffff70'; c.lineWidth = 1.2; c.setLineDash([5, 4]); for (const x of [W / 2 - 14, W / 2 + 3]) { c.beginPath(); c.moveTo(this.X(x), this.Y(H + 2.7)); c.lineTo(this.X(x), this.Y(H + 0.6)); c.lineTo(this.X(x + 11), this.Y(H + 0.6)); c.lineTo(this.X(x + 11), this.Y(H + 2.7)); c.stroke(); } c.setLineDash([]);
   }
-  pick(m: Match, cx: number, cy: number) { let b: P | null = null, d = 26; m.sides.forEach((s) => s.ps.forEach((p) => { const q = Math.hypot(this.X(p.x) - cx, this.Y(p.y) - cy); if (!p.off && q < d) { d = q; b = p; } })); return b as P | null; }
+  pick(m: Match, cx: number, cy: number) { const o = this.cam; if (o.z > 1) { cx = (cx - o.w / 2) / o.z + o.cx; cy = (cy - o.my) / o.z + o.cy; } let b: P | null = null, d = 26; m.sides.forEach((s) => s.ps.forEach((p) => { const q = Math.hypot(this.X(p.x) - cx, this.Y(p.y) - cy); if (!p.off && q < d) { d = q; b = p; } })); return b as P | null; }
 }

@@ -28,8 +28,8 @@ export class Extras {
       for (; this.seen < m.events.length; this.seen++) { const e = m.events[this.seen];
         if (e.kind === 'injury' && m.dead && e.x !== undefined) for (const s of [-1, 1]) this.walkers.push({ kind: 'medic', no: '', team: e.team, gk: false, x: W / 2 + s * 1.4, y: H + 2, path: [[e.x + s * 1.9, e.y! + 0.6], [W / 2 + s * 1.4, H + 2.2]], v: 7.5, age: 0, wait: 4 });
         if (e.kind === 'added') this.plus = { n: m.extra, left: 8 };
-        if (e.kind === 'var' && !m.review && /골 취소|온사이드|반칙 없음|취소|유지|문제없/.test(e.text)) this.sign = 2.6; if (e.kind === 'penalty' && /리뷰/.test(e.text)) this.sign = 2.6; if (e.kind === 'red' && /판정/.test(e.text)) this.sign = 1.8;
-        if ((e.kind === 'shot' || e.kind === 'save' || e.kind === 'block') && (e.w ?? 0) >= 2) { const s = m.shotLog.at(-1), t = s ? s.team : e.team; if (s && s.end !== 'goal' && s.xg > 0.12) { this.miss = { id: s.p, left: 2.6 }; this.groan[t] = 1.6; } } }
+        if (e.kind === 'var' && e.rv && e.rv.on !== 'ask') this.sign = 2.6; if (e.kind === 'penalty' && e.rv?.what === 'missed') this.sign = 2.6; if (e.kind === 'red' && /판정/.test(e.text)) this.sign = 1.8;
+        if ((e.kind === 'shot' || e.kind === 'post' || e.kind === 'save' || e.kind === 'block') && (e.w ?? 0) >= 2) { const s = m.shotLog.at(-1), t = s ? s.team : e.team; if (s && s.end !== 'goal' && s.xg > 0.12) { this.miss = { id: s.p, left: 2.6 }; this.groan[t] = 1.6; } } }
     }
     this.was = all.map((p, i) => ({ p, id: p.d.id, off: p.off, x: x(i), y: y(i) }));
     // 걷기
@@ -59,7 +59,7 @@ export class Extras {
   get winner() { return this.end ? this.end.win : -1; }
 
   pose(m: Match, i: number, p: P): Pose {
-    const t = i < 11 ? 0 : 1, k = i % 11, w = this.calm ? 0 : this.now / 1000, wave = (s: number, b = 0) => Math.sin(w * s + k * 1.3 + b), up = (sp: number, len = 1): Pose => ({ a: [UP - sp + wave(9) * 0.16, UP + sp - wave(9, 1) * 0.16], len, hop: 0, dx: 0 }), sad: Pose = { a: [2.15, 0.99], len: 0.62, hop: 0, dx: 0 };
+    const t = i < 11 ? 0 : 1, k = i % 11, w = this.calm ? 0 : this.now / 1000, wave = (s: number, b = 0) => Math.sin(w * s + k * 1.3 + b), up = (sp: number, len = 1): Pose => ({ a: [UP - sp + wave(9) * 0.16, UP + sp - wave(9, 1) * 0.16], len, hop: 0, dx: 0 }), mates = (sp: number, len = 1): Pose => (k % 3 === 1 ? { a: [UP + (k % 2 ? 0.35 : -0.35) + wave(10) * 0.3, k % 2 ? 2.5 : 0.65], len: len * 1.05, hop: 0, dx: 0 } : k % 3 === 2 ? { a: [UP - 0.3 - Math.abs(wave(8)) * 0.35, UP + 0.3 + Math.abs(wave(8)) * 0.35], len: len * 0.8, hop: 0, dx: 0 } : up(sp, len)), sad: Pose = { a: [2.15, 0.99], len: 0.62, hop: 0, dx: 0 };
     if (this.end) { const u = (this.now - this.end.at) / 1000; if (u < 0.9) return IDLE; if (this.end.win === t) return { ...up(0.55), hop: this.jump(k, 0.7) }; return this.end.win < 0 ? IDLE : { ...sad, low: k % 3 === 0 }; }
     const g = partying(m); if (!g) {
       if (m.dead?.kind === 'penalty' && k === 0 && t !== m.dead.team && m.dead.wait < 4.5) return { a: [Math.PI + wave(5) * 0.3, wave(5) * 0.3], len: 1.1, hop: 0, dx: this.calm ? 0 : Math.sin(w * 4.4) * 0.9 };
@@ -69,14 +69,14 @@ export class Extras {
       return IDLE; }
     const u = (m.tickN - g.at) * 0.2; if (t !== g.team) return u < (g.kind === 'pile' ? 9 : 5) && k ? { ...sad, low: g.kind === 'pile' && k % 3 === 0 && u > 1.5 } : IDLE;
     const star = p.d.id === g.p, crew = g.who.includes(p.d.id), still = Math.hypot(p.vx, p.vy) < 2.2, dir = Math.atan2(p.vy, p.vx), hop = this.jump(k, 0.75);
-    if (!k || (!star && !crew && p.d.id !== g.mate)) return u < 3.4 ? up(0.5) : IDLE;
+    if (!k || (!star && !crew && p.d.id !== g.mate)) return u < 3.4 ? mates(0.5) : IDLE;
     if (g.kind === 'grab') return p.d.id === g.mate ? (g.got ? { a: [dir + 0.5, dir - 0.5], len: 0.8, hop: 0, dx: 0 } : IDLE) : star || crew ? (u < 4 ? { a: [UP + 0.7 + wave(11) * 0.5, UP - 0.5], len: 0.95, hop: 0, dx: 0 } : IDLE) : IDLE; // 어서 돌아가자고 손짓한다
-    if (g.kind === 'pile') return { ...up(0.7), hop: u > 5 ? hop * 0.5 : 0, low: u > 6 && star };
+    if (g.kind === 'pile') return { ...(star ? up(0.7) : mates(0.7)), hop: u > 5 ? hop * 0.5 : 0, low: u > 6 && star };
     if (g.kind === 'line') return still ? { a: [UP - 0.75 + Math.sin(w * 5) * 0.5, UP + 0.75 + Math.sin(w * 5) * 0.5], len: 1.05, hop: this.calm ? 0 : Math.abs(Math.sin(w * 5)) * 0.4, dx: this.calm ? 0 : Math.sin(w * 5) * 0.3 } : up(0.6);
     if (g.kind === 'huddle') { const h = m.sides[t].ps.find((q) => q.d.id === g.p) ?? p, c = Math.atan2(p.y - h.y, p.x - h.x); return star ? { ...up(0.4), hop } : { a: [c + 1.75, c - 1.75], len: 1.15, hop: u > 4 ? hop * 0.3 : 0, dx: 0 }; }
     if (g.kind === 'calm') return star || still ? { a: [0.15, UP + 0.4], len: 0.85, hop: 0, dx: 0 } : IDLE;
     if (g.kind === 'quiet') return star ? (g.gap < 0 ? sad : { a: [UP - 0.5, UP + 0.5], len: 0.75, hop: 0, dx: 0 }) : IDLE;
-    if (!star) return still ? { ...up(0.55), hop } : up(0.75, 0.9);
+    if (!star) return still ? { ...mates(0.55), hop } : mates(0.75, 0.9);
     if (g.kind === 'plane') { const roll = wave(4) * 0.22; return { a: [dir + 1.57 + roll, dir - 1.57 + roll], len: 1.5, hop: 0, dx: 0 }; }
     if (g.kind === 'slide') return u > 3.2 ? { a: [UP - 1.15, UP + 1.15], len: 1.25, hop: 0, dx: 0, low: true } : up(0.9);
     if (g.kind === 'flag') return still || u > 4 ? { a: [UP - 0.4 + Math.sin(w * 7) * 0.9, UP + 0.4 + Math.sin(w * 7) * 0.9], len: 1.1, hop: hop * 0.5, dx: this.calm ? 0 : Math.sin(w * 7) * 0.3 } : up(0.6);

@@ -14,7 +14,7 @@ const SIGN: Record<string, Sign> = { 'Cole Palmer': 'cold', 'Erling Haaland': 'z
 export interface Party {
   team: 0 | 1; /** 넣은 선수 */ p: number; /** 시작한 순간 */ at: number; kind: Kind; sign?: Sign;
   /** 도운 선수(assist) 또는 공을 들고 뛰는 선수(grab) */ mate: number; /** 함께하는 동료들 */ who: number[]; /** 어느 쪽 옆줄로 가나: -1 위, 1 아래 */ side: number;
-  /** 세레머니 길이(초) */ dur: number; /** 다시 시작할 때까지 전체 길이(초)와 경기 시계로 치는 길이 */ real: number; clock: number; /** 공을 집어 들었나 */ got: boolean; hat: boolean; late: boolean; /** 아직 지고 있나, 비겼나, 앞서나 */ gap: number;
+  /** 세레머니 길이(초) */ dur: number; /** 다시 시작할 때까지 전체 길이(초)와 경기 시계로 치는 길이 */ real: number; clock: number; /** 공을 집어 들었나 */ got: boolean; /** 중앙에 내려놓았나 */ down?: boolean; hat: boolean; late: boolean; /** 아직 지고 있나, 비겼나, 앞서나 */ gap: number;
 }
 /** 함께 달려가는 동료 수 */
 const CREW: Record<Kind, number> = { grab: 1, pile: 9, fans: 6, bench: 5, slide: 4, flag: 3, plane: 3, assist: 3, line: 4, huddle: 6, calm: 2, quiet: 2, own: 3 };
@@ -78,12 +78,12 @@ export function partyMove(m: Match, g: Party, t: 0 | 1, home: (i: number) => [nu
 export function partyText(m: Match, g: Party): string {
   const nm = (id: number) => { const p = m.sides[g.team].ps.find((q) => q.d.id === id); return p ? shortName(p.d) : ''; }, h = nm(g.p), b = nm(g.mate), hat = g.hat ? '해트트릭! ' : '';
   const say: Record<Kind, string> = {
-    grab: g.gap < 0 ? `${b}, 골망에서 공을 꺼내 들고 중앙으로 뜁니다. 기뻐할 시간도 아깝습니다.` : `${b}, 공을 안고 곧장 중앙으로 달립니다. 한 골 더 넣겠다는 뜻입니다.`,
-    pile: g.gap ? `${h} 위로 동료들이 몸을 던집니다! 골키퍼까지 뛰쳐나왔습니다!` : `${h}, 동료들에게 파묻힙니다! 패배 직전에서 살아났습니다!`,
-    fans: `${h}, 팬들 앞으로 달려가 함께 소리칩니다!`, bench: `${h}, 벤치로 달려가 감독과 얼싸안습니다!`, slide: `${h}, 코너 쪽으로 무릎 슬라이딩!`, flag: `${h}, 코너 깃발 앞에서 춤을 춥니다.`, plane: `${h}, 두 팔을 벌리고 비행기처럼 내달립니다.`,
-    assist: b ? `${h}, 도움을 준 동료부터 찾습니다. ${b}, 활짝 웃으며 달려옵니다.` : `${h}, 동료들을 부릅니다.`, line: `${h}, 동료들과 나란히 서서 팬들에게 인사합니다.`, huddle: '어깨를 걸고 다 함께 빙글빙글 돕니다!', calm: `${h}, 동료들과 손을 마주치며 차분히 돌아갑니다.`,
-    quiet: g.gap < 0 ? `${h}, 웃지 않습니다. 아직 갈 길이 멉니다.` : `${h}, 두 손을 들어 보입니다. 지난 시즌에 뛰던 팀 앞이라 기뻐하지 않습니다.`,
-    own: { cold: `${h}, 양팔을 문지르며 추워하는 시늉! 자기만의 세레머니입니다.`, zen: `${h}, 잔디에 앉아 명상하듯 눈을 감습니다.`, mask: `${h}, 두 손을 모아 얼굴을 가립니다. 가면 세레머니!`, temple: `${h}, 손가락으로 관자놀이를 가리킵니다.`, ears: `${h}, 두 손을 귀에 대고 함성을 청합니다.` }[g.sign ?? 'ears'],
+    grab: g.gap < 0 ? `${b}, 골망에서 공을 꺼내 들고 중앙으로 뜁니다. 아직 따라가야 합니다.` : `${b}, 공을 안고 곧장 중앙으로 달립니다. 한 골 더 넣겠다는 뜻입니다.`,
+    pile: g.gap ? `${h} 위로 동료들이 몸을 던집니다! 골키퍼까지 뛰쳐나왔습니다!` : `${h}, 동료들에게 파묻힙니다! 패배 직전에 팀을 살렸습니다!`,
+    fans: `${h}, 팬들 앞으로 달려가 함께 소리칩니다!`, bench: `${h}, 벤치로 달려가 감독과 얼싸안습니다!`, slide: `${h}, 코너 쪽으로 무릎으로 미끄러집니다!`, flag: `${h}, 코너 깃발 앞에서 춤을 춥니다.`, plane: `${h}, 두 팔을 벌리고 비행기처럼 내달립니다.`,
+    assist: b ? `${h}, 도움을 준 ${b}에게 달려갑니다. 둘이 활짝 웃습니다.` : `${h}, 동료들을 부릅니다.`, line: `${h}, 동료들과 나란히 서서 팬들에게 인사합니다.`, huddle: '어깨를 걸고 다 함께 빙글빙글 돕니다!', calm: `${h}, 동료들과 손을 마주치며 차분히 돌아갑니다.`,
+    quiet: g.gap < 0 ? `${h}, 웃지 않습니다. 아직 지고 있습니다.` : `${h}, 두 손을 들어 보입니다. 예전 소속팀을 상대로 넣은 골이라 기뻐하지 않습니다.`,
+    own: { cold: `${h}, 양팔을 문지르며 추운 척합니다! 자기만의 세리머니입니다.`, zen: `${h}, 잔디에 앉아 명상하듯 눈을 감습니다.`, mask: `${h}, 두 손으로 얼굴을 가립니다. 가면 세리머니입니다!`, temple: `${h}, 손가락으로 관자놀이를 가리킵니다.`, ears: `${h}, 두 손을 귀에 대고 더 큰 함성을 요구합니다.` }[g.sign ?? 'ears'],
   };
   return hat + say[g.kind];
 }

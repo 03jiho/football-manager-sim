@@ -29,6 +29,8 @@
 - `node scripts/roles-check.ts in|out 3` 역할별로 실제로 다르게 뛰는지
 - `node scripts/traits-check.ts 6` 특성별로 움직임이 달라지는지
 - `node scripts/events-check.ts` 카드, 부상, 페널티, VAR 빈도
+- `node scripts/situations-check.ts 80` 컷백, 얼리 크로스, 스루패스, 롱스로인, 세컨드볼, 골대, 자책골이 실제 리그만큼 나오는지
+- `node scripts/attr-check.ts 40` 선수 능력치를 3씩 내리고 올렸을 때 결과가 달라지는지, `node scripts/box-check.ts` 박스 안에서 공을 얼마나 오래 갖는지, `node scripts/energy-check.ts` 포지션마다 체력이 주는 정도
 - `node scripts/shots-check.ts` 슛이 한 선수에게 몰리지 않고 포지션마다 나오는지
 - `node scripts/league-check.ts 12` 20개 팀 대진: 강한 팀이 더 자주 이기는지, 한쪽으로 쏠리지 않는지
 - `node scripts/styles-check.ts 8` 전술 스타일끼리 맞붙였을 때의 유불리
@@ -45,13 +47,14 @@
 - `src/engine/clubs.ts` 구단과 유니폼, `managers.ts` 감독 20명의 전술과 근거, `src/ui/kits.ts` 색이 겹치지 않게 유니폼 고르기
 - `src/engine/duty.ts` 주장과 세트피스 키커. 고르지 않으면 2026/27 공개 자료의 실제 순서를 따른다
 - `src/engine/coach.ts` 경기 중 수석코치 조언. `talk.ts` 라커룸 대화. 둘 다 난수를 쓰지 않거나 경기 난수와 분리되어 있다
-- `src/engine/scout.ts` 하이라이트로 보여줄 장면을 미리 찾는다
+- `src/engine/scout.ts` 하이라이트로 보여줄 장면을 미리 찾는다. 골과 슛은 공격이 시작된 곳부터, 공을 빼앗아 만든 장면은 상대가 몰고 올라오던 때부터 잡는다. 길이는 `node scripts/reel-check.ts`로 잰다
 - `src/engine/special.ts` 라이벌전, 전 소속팀 등 그 경기에만 나오는 라커룸 대화. `rolefit.ts` 역할 어울림 별점(추정)
 - `src/ui/tiles.ts` 그림 지침 타일, `charts.ts` 히트맵, 패스맵, 슛 지도, `style-info.ts` 전술 스타일 설명, `logo.ts` 로고, `desk.css` 첫 화면, 전술 화면, 통계 창
 - `src/ui/home.ts` 팀 전력 별점(출처 포함)과 내 기록, `card.ts` 결과 이미지, `orders.ts` 경기 뒤 '내 지시와 결과'
 - 체력은 실제로 움직인 만큼만 준다(이동, 시속 20km 넘는 달리기, 25km 넘는 질주, 급가속). 골키퍼가 가장 덜 줄고 측면 선수가 가장 많이 준다
 - 골 세레머니: `src/engine/party.ts`가 점수, 시간, 넣은 선수로 종류를 고르고 움직임과 중계 문구를 정한다. 두 화면이 같아야 하므로 난수를 쓰지 않는다
 - 곁 장면: `src/ui/extras.ts`가 교체, 퇴장, 의료진, VAR 화면, 감독, 몸짓, 종료 뒤 모습을 그린다. 경기 계산에는 끼지 않는다
+- 경기장 소리: `src/ui/sound.ts`가 `public/snd/`의 실제 경기장 녹음을 장면에 맞춰 겹친다. 소리를 켤 때만 파일을 받는다
 - 골 다시보기: `main.ts`의 `film`이 칸마다 자리를 적어 두고 `pitch.ts`의 `replay`가 그린다. 경기 계산에는 손대지 않는다
 - `public/` 아이콘과 공유 이미지(`og.png`). 주소가 바뀌면 `index.html`의 `og:` 주소도 바꾼다
 - `server/` 친구 대결: 서버는 지시의 순서와 시계만 정하고, 경기는 두 화면이 똑같이 계산한다
@@ -60,10 +63,12 @@
 
 ## 출처와 한계
 - 움직임 기준: [프리미어리그 포지션별 이동 거리](https://pmc.ncbi.nlm.nih.gov/articles/PMC11474994/), [대형별 고속 달리기](https://pmc.ncbi.nlm.nih.gov/articles/PMC11167476/), [후반 막판 감소](https://pubmed.ncbi.nlm.nih.gov/12848386/). 큰 점수 차의 비율은 [Opta Analyst](https://theanalyst.com/articles/premier-league-big-wins-2025-26)에 맞췄다. 총 이동 거리와 측면 선수의 질주는 아직 실제보다 조금 많다
+- 공격 장면의 빈도: 찬스를 만드는 패스의 종류와 결정률은 [American Soccer Analysis](https://americansocceranalysis.com/home/2021/2/25/where-goals-come-from-the-five-progressive-passes), 컷백은 [Analytics FC](https://analyticsfc.co.uk/blog/2021/04/28/developing-new-metrics-cutbacks/), 역습과 스로인, 골킥에 걸리는 시간은 [Opta Analyst](https://theanalyst.com/articles/premier-league-2026-27-five-trends), 롱스로인과 세트피스 골, 높은 위치 탈취는 [Opta Analyst 2025-26](https://theanalyst.com/articles/premier-league-teams-still-more-direct-2025-26)을 기준으로 맞췄다. 컷백 횟수, 얼리 크로스, 리바운드, 골대, 자책골은 경기당 수치가 공개된 자료를 찾지 못해 추정했다
+- 경기장 소리: [freesound](https://freesound.org)의 CC0 녹음을 잘라 썼다. 829455와 829456(itmightgetloud), 492984(ralphloop), 494362(Sandermotions), 612131(felix.blume). 휘슬은 만들어 낸 소리다
 - 선수단: 영어 위키백과(CC BY-SA). 기록, 몸값: transfermarkt-datasets (2026년 7월 6일까지). 이번 시즌 기록과 키커 순번: 프리미어리그 공식 판타지 목록(2027-01-01에 받음). 사진: 프리미어리그 공식 프로필(548명 중 536명, 나머지는 transfermarkt나 위키백과). 사진과 구단 로고는 원본 서버에서 바로 불러온다.
 - 전체 능력과 잠재력은 FM27 값을 기준으로 한다(`scripts/fm27.json` 514명, 나머지 34명은 추정). 공개 기사에 원래 수치가 나온 21명은 그대로, 나머지는 FM Blog의 100점 표기를 200점 척도로 환산해서 1~3점 다를 수 있다. FC 27 세부 능력은 기사에 실린 선수만 참고한다(`known.ts`의 `FC`, `FC_ONE`). EA 공식 사이트는 자동 수집을 금지해서 쓰지 않는다.
 - 능력치, 특성, 성격, 감독 전술 수치는 추정값이다. 부상, 출전 정지, 겨울 이적은 반영하지 않는다.
 - 베스트 11과 키커: 프리미어리그 공식 라인업 1~18라운드(180경기)와 판타지 프리미어리그의 부상 기록으로 정했다. 뛸 수 있었던 경기 중 선발로 나온 비율로 고르고(최근 경기에 무게), 부상과 징계로 빠진 경기는 세지 않는다. 그래서 지금 다친 선수도 들어간다. 순서는 감독의 기본 대형 자리 순서다. 감독 전술의 근거는 `managers.ts` 첫머리에 있다. 입스위치는 임시 감독이라 자료가 적다.
-- 두 팀의 평균 능력 차이는 경기 안에서 34%만 남기고(`K.gap`), 경기 전체 수준은 기준점 쪽으로 옮긴다(`K.lift`). 그대로 두면 승격팀이 슛을 거의 하지 못한다. 화면에 보이는 능력치는 원래 값이다.
+- 두 팀의 평균 능력 차이는 경기 안에서 62%만 남기고(`K.gap`), 경기 전체 수준은 기준점 쪽으로 옮긴다(`K.lift`). 그대로 두면 승격팀이 슛을 거의 하지 못한다. 화면에 보이는 능력치는 원래 값이다.
 - 골문 잠그기는 앞설 때 쓰는 전술이라 처음부터 쓰면 불리하다.
 - 비영리 팬 프로젝트다. 프리미어리그, 각 구단, 선수, Football Manager와 아무 관계가 없다. 구단명, 로고, 선수 이름과 사진의 권리는 각 권리자에게 있다. 저장소에는 사진과 로고 파일이 없고 주소만 적혀 있다.

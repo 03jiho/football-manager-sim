@@ -187,3 +187,4 @@ img.fc{--z:1.95;--r:3px;border:0!important;border-radius:0!important;--a:1.12;--
 /* 20경기 점검에서 고친 것: 카드 표시가 긴 이름을 가리지 않게, 휴대폰 상단 버튼을 한 줄로 */
 .squad.low .pc .cd{top:auto;bottom:14px;right:3px;width:9px;height:13px}
 @media(max-width:900px){.top>.lobby:has(>#rd:only-child){order:2;flex:1 1 150px}.top>.lobby:has(>#rd:only-child)>#rd{width:100%}.top>.lobby:has(>#rd:only-child)~#re{order:3}.rmh>.grow,.rmh>#rt:empty{display:none}.rmh>button{flex:1 1 40%}.rmh>#rn{order:9}}
+@media(max-width:900px){.rep.hi{bottom:auto;top:98px}}
