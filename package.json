@@ -1,0 +1,28 @@
+{
+  "name": "football-manager-sim",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:public": "tsc --noEmit && vite build --mode public",
+    "host": "npm run build && node server/host.ts",
+    "test": "vitest run --testTimeout=40000",
+    "data": "node scripts/build-data.ts && node scripts/photos.ts && node scripts/rate.ts",
+    "sim": "node scripts/simulate.ts"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@duckdb/node-api": "^2.0.1-r.2",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.4"
+  }
+}

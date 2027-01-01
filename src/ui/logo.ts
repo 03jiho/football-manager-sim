@@ -1,0 +1,7 @@
+/** 로고. 표시: 터치라인과 그 앞의 기술 지역(감독이 서는 점선 칸), 그 안에 선 감독. 글자: 마지막 '인'의 받침이 터치라인으로 이어진다 */
+export const MARK = `<clipPath id="tlm"><rect width="64" height="64" rx="6"/></clipPath><g clip-path="url(#tlm)"><path fill="#3f9153" d="M0 0h64v26H0z"/><path fill="#1d3a5f" d="M0 26h64v38H0z"/><path fill="#f4f4ee" d="M0 21h64v7H0z"/><path fill="none" stroke="#f4f4ee" stroke-width="4.500" d="M10 28v7M54 28v7M10 42v14h8M54 42v14h-8M26 56h12"/><circle cx="32" cy="41" r="7.500" fill="#ffd23f"/></g>`;
+export const mark = (n: number) => `<svg class="mark" width="${n}" height="${n}" viewBox="0 0 64 64" aria-hidden="true">${MARK}</svg>`;
+/** 직접 그린 글자. 획 하나하나가 선이라 어느 크기에서도 또렷하다 */
+export const WORD = `<g fill="none" stroke="currentColor" stroke-width="13" stroke-linejoin="miter"><path d="M61 13.500H12.500V82H63M12.500 47.500H59M66 47.500H87M87 3V97"/><g transform="translate(116)"><path d="M23 9H50M6 28H67M36.500 28C36 55 24 72 7 82M36.500 40C39 60 51 74 67 82M87 3V97"/></g><g transform="translate(232)"><path d="M7 13.500H56.500V47.500H12.500V82H63M80 3V97M80 47.500H103"/></g><g transform="translate(350)"><circle cx="34" cy="31" r="22.500"/><path d="M87 3V70"/></g></g>`;
+/** len: 받침에서 이어지는 터치라인의 길이 */
+export const word = (h: number, len = 112) => `<svg class="word" height="${h}" viewBox="0 0 ${350 + len + 4} 104" role="img" aria-label="터치라인"><title>터치라인</title>${WORD}<path d="M370.500 62V90.500H${350 + len}" fill="none" stroke="currentColor" stroke-width="13"/></svg>`;
