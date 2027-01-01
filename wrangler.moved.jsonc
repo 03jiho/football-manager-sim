@@ -1,0 +1,8 @@
+// 옛 주소(touchline)를 새 주소로 넘기는 설정. 한 번만 올려 두면 된다: npx wrangler deploy -c wrangler.moved.jsonc
+{
+  "name": "touchline",
+  "main": "worker/moved.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "MatchRoom", "script_name": "gameplan" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MatchRoom"] }]
+}

@@ -5,7 +5,7 @@ export interface CardData { names: [string, string]; cols: [string, string]; kit
 const N = 1080, INK = '#f3f4ee', DIM = '#a9b4c8', F = '"IBM Plex Sans KR", sans-serif';
 const pic = (svg: string) => new Promise<HTMLImageElement | null>((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'data:image/svg+xml,' + encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); });
 export async function resultCard(d: CardData): Promise<HTMLCanvasElement> {
-  try { await Promise.all([400, 600, 700].map((w) => document.fonts.load(`${w} 40px "IBM Plex Sans KR"`, d.names.join('') + '터치라인'))); } catch { /* 글꼴이 늦으면 기본 글꼴로 */ }
+  try { await Promise.all([400, 600, 700].map((w) => document.fonts.load(`${w} 40px "IBM Plex Sans KR"`, d.names.join('') + '전술 짜서 한 판'))); } catch { /* 글꼴이 늦으면 기본 글꼴로 */ }
   const [A, B, K, Wd] = await Promise.all([...d.kits.map(pic), pic(mark(128)), pic(word(104).replaceAll('currentColor', INK))]), v = document.createElement('canvas'); v.width = v.height = N; const c = v.getContext('2d')!;
   const text = (s: string, x: number, y: number, size: number, o: { w?: number; c?: string; al?: CanvasTextAlign; max?: number } = {}) => { let z = size; c.textAlign = o.al ?? 'left'; c.fillStyle = o.c ?? INK; do c.font = `${o.w ?? 400} ${z}px ${F}`; while (o.max && c.measureText(s).width > o.max && (z -= 2) > 18); c.fillText(s, x, y); };
   c.fillStyle = '#101829'; c.fillRect(0, 0, N, N); c.fillStyle = d.cols[0]; c.fillRect(0, 0, N / 2, 14); c.fillStyle = d.cols[1]; c.fillRect(N / 2, 0, N / 2, 14);
