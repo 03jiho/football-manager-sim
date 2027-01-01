@@ -4,7 +4,7 @@ import raw from './data/teams.json';
 import { partyRest, partyText } from './engine/party.ts';
 import { KO, GKS, MENTAL, PHYS, TECH } from './engine/attrs.ts';
 import { copy, manage } from './engine/ai.ts';
-import { arrange, bend, bestEleven, clockOf, condition, CONDS, condName, DT, H, lineAt, Match, Side, W, type Ev, type P, type PlayerData, type Segment, type TeamData } from './engine/match.ts';
+import { arrange, bend, bestEleven, clockOf, condition, CONDS, condName, DT, H, lineAt, Match, seat, Side, W, type Ev, type P, type PlayerData, type Segment, type TeamData } from './engine/match.ts';
 import { codeOf, effOf, fit, groupOf, IN_ROLES, MANAGERS, FOE_MAX, FOES, noIns, OUT_ROLES, roleAt, roleIn, SHAPES, slotsOf, STYLES, suggest, type Foe, type Role, type Shape, type Tactic } from './engine/tactics.ts';
 import { clean } from './engine/clean.ts';
 import { MODES, Scout, minutes, type Mode } from './engine/scout.ts';
@@ -18,6 +18,7 @@ import { bestShape, draftTactic, draftTeam, POOL_INFO, replay } from './engine/d
 import { DraftView } from './ui/draft-view.ts';
 import { CLUBS, clubOf, type Kit } from './engine/clubs.ts';
 import { kitsOf } from './ui/kits.ts';
+import { starOf } from './engine/stars.ts';
 import faces from './data/faces.json';
 import { Pitch, shortName, snap, type Clip, type View } from './ui/pitch.ts';
 import { Crowd } from './ui/sound.ts';
@@ -91,7 +92,7 @@ function start(note = '') {
   const draw = () => {
     store('tl-pair', pair.join()); store('tl-side', String(team));
     const T = pairOf(pair), kits = kitsOf(pair[0], pair[1]);
-    $('#pk').innerHTML = T.map((t, i) => { const g = MANAGERS[t.id](), best = t.players.filter((p) => p.sub !== 'Goalkeeper' && (!t.xi || t.xi.includes(p.id))).sort((a, b) => b.ca - a.ca)[0]; return `<button data-t="${i}" class="sidec${i === slot ? ' sel' : ''}"><small>${i === team ? '내 팀' : '상대'}, ${i ? '원정' : '홈'}</small><div class="ph">${crest(t.id, 70)}<b>${t.name}</b></div><p>${g.blurb}</p><ul class="pw">${power(t).map(([n, v]) => `<li><span>${n}</span>${star(v)}</li>`).join('')}</ul><dl><dt>감독</dt><dd>${g.name}</dd><dt>대형</dt><dd>${g.tactic.base}</dd><dt>핵심 선수</dt><dd>${esc(best.name)}</dd></dl></button>`; }).join('') + faceOff(T, kits);
+    $('#pk').innerHTML = T.map((t, i) => { const g = MANAGERS[t.id](), best = starOf(t, t.players.filter((p) => !t.xi || t.xi.includes(p.id))); return `<button data-t="${i}" class="sidec${i === slot ? ' sel' : ''}"><small>${i === team ? '내 팀' : '상대'}, ${i ? '원정' : '홈'}</small><div class="ph">${crest(t.id, 70)}<b>${t.name}</b></div><p>${g.blurb}</p><ul class="pw">${power(t).map(([n, v]) => `<li><span>${n}</span>${star(v)}</li>`).join('')}</ul><dl><dt>감독</dt><dd>${g.name}</dd><dt>대형</dt><dd>${g.tactic.base}</dd><dt>핵심 선수</dt><dd>${esc(best.name)}</dd></dl></button>`; }).join('') + faceOff(T, kits);
     $('#hint').innerHTML = `<b>${slot === team ? '내 팀' : '상대'}</b>을 고르는 중입니다. ${slot === team ? '상대' : '내 팀'}를 바꾸려면 위의 ${T[1 - slot].name} 칸을 누르세요.`.replace('<b>상대</b>을', '<b>상대</b>를').replace('내 팀를', '내 팀을'); $('#cg').innerHTML = clubGrid(pair, pair[team]); const dn = derby(pair[0], pair[1]); $('#vsb').innerHTML = `${T[0].name} 대 ${T[1].name}${dn ? `<small>${dn}</small>` : ''}`;
     app.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) => (b.onclick = () => { slot = Number(b.dataset.t) as 0 | 1; draw(); }));
     app.querySelectorAll<HTMLButtonElement>('[data-cl]').forEach((b) => (b.onclick = () => { const id = b.dataset.cl!; if (pair[1 - slot] === id) pair.reverse(); else pair[slot] = id; draw(); }));
@@ -189,7 +190,7 @@ function game(me: 0 | 1, ids: readonly string[], link: Link | null, first?: Stat
   };
   function prep() {
     const plans: (Plan | null)[] = [null, null]; if (mine) plans[me] = planOf(mine); if (stage === 'play' && plans[me]) plans[me]!.xi = unsub(); if (stage === 'play') stage = link ? 'room' : 'prep'; tab = 'xi'; paused = true; view.selected = null; pend = null; queue = []; tick = clock = horizon = 0;
-    m = build(room?.seed ?? ((Math.random() * 2 ** 31) | 0 || 1), plans); mine = m.sides[me]; layout(); if (stage === 'prep') side(); lobby();
+    m = build(room?.seed ?? ((Math.random() * 2 ** 31) | 0 || 1), plans); mine = m.sides[me]; layout(); if (stage === 'prep') { side(); mark1(); } lobby();
     if (import.meta.env.DEV) Object.assign(window, { match: m });
   }
   function kick(seed: number, plans: (Plan | null | undefined)[]) {
@@ -197,7 +198,13 @@ function game(me: 0 | 1, ids: readonly string[], link: Link | null, first?: Stat
     mine = m.sides[me]; began = mine.ps.map((p) => p.d.id); mem = { mode: 'normal' }; stage = 'play'; inv?.close(); document.querySelector('.toast')?.remove(); tab = 'tac'; view.selected = null; tick = clock = horizon = 0; queue = []; pend = null; split = false; mom = []; track = new Track(); cen = ''; cenHeld = false; heatOf = { t: me, id: 0 }; reel = []; reelOwn = []; clips = []; rep = null; shots0 = 0; inRoom = brk = false; coach = new Coach(me); tip = held = null; prev = cur = snap(m); paused = !link; asked = { to: 0, at: 0 }; if (!link || room?.pause?.by === null) { inRoom = true; tab = 'talk'; } open = false; asking = 0; layout(); rescout(); side(); scrollTo(0, 0);
     if (import.meta.env.DEV) Object.assign(window, { match: m });
   }
-  const quit = () => { alive = false; dview?.close(); inv?.close(); crowd.set(0); link?.close(); history.replaceState(null, '', location.pathname); start(); };
+  /** 휴대폰의 뒤로 가기로 사이트를 통째로 나가지 않게 한다. 준비 화면에서는 첫 화면으로 돌아가고, 경기 중에는 한 번 더 묻는다 */
+  let backAt = -1e9; const mark1 = () => { if (!link && history.state !== 'in') history.pushState('in', ''); };
+  const onBack = () => { if (!alive) return removeEventListener('popstate', onBack); if (link) return; const dlg = document.querySelector<HTMLDialogElement>('dialog[open]'); if (dlg) { dlg.close(); return mark1(); } if (stage !== 'play' || m.over || performance.now() - backAt < 4000) return quit(); backAt = performance.now(); mark1(); toast('경기 중입니다. 나가려면 뒤로 가기를 한 번 더 누르세요.'); };
+  /** 실수로 새로고침하거나 창을 닫아 혼자 하던 경기를 잃지 않게 브라우저가 한 번 더 묻는다 */
+  const onLeave = (e: Event) => { if (!alive) return removeEventListener('beforeunload', onLeave); if (!link && stage === 'play' && !m.over) e.preventDefault(); };
+  addEventListener('popstate', onBack); addEventListener('beforeunload', onLeave);
+  const quit = () => { alive = false; document.querySelector('.toast')?.remove(); dview?.close(); inv?.close(); crowd.set(0); link?.close(); history.replaceState(null, '', location.pathname); start(); };
   /** 대기실과 전술 화면을 오간다. 상대 화면에도 어디 있는지 보인다 */
   const go = (to: 'room' | 'prep') => { stage = to; view.selected = null; pop = null; tab = 'xi'; layout(); if (to === 'prep') side(); lobby(); scrollTo(0, 0); link?.send({ k: 'at', tac: to === 'prep' }); };
   const ready = (v: boolean) => { mineOff = !v; link!.send({ k: 'ready', on: v, plan: planOf(mine) }); };
@@ -393,10 +400,10 @@ function game(me: 0 | 1, ids: readonly string[], link: Link | null, first?: Stat
   /** 준비 화면 위쪽 줄: 대형, 스타일, 성향, 자동 선발 */
   function drawStrip() {
     const t = mine.tac, el = $('#stp'), html = `<label class="fld"><small>기본 대형</small>${shapeSel('base', t.base)}</label><button class="fld pk" id="styb"><small>전술 스타일</small><span>${styleName()}</span></button><label class="fld"><small>성향</small><select id="men">${MENT.map((n, i) => `<option value="${i + 1}" ${t.mentality === i + 1 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><div class="fld qp"><small>자동 선발</small><span>${TEAMS[me].draft ? '' : '<button data-xi="now">베스트 11</button>'}<button data-xi="top">능력 순</button></span></div><button id="mgr" ${isBase() ? 'hidden' : ''}>${TEAMS[me].draft ? '' : '감독 '}기본 전술로 되돌리기</button><span class="grow"></span><div class="fld wch"><small>경기 보기, <span class="mins"></span></small><div id="di"></div></div>`;
-    if (el.dataset.h === html + speed + mode) return; el.dataset.h = html + speed + mode; el.innerHTML = html; dials(); $('#styb').onclick = styleDlg; $('#mgr').onclick = toBase; $<HTMLSelectElement>('#men').onchange = (e) => { const v = Number((e.target as HTMLSelectElement).value); change((q) => { q.mentality = v as Tactic['mentality']; }, ''); };
+    if (el.dataset.h === html + speed + mode) return; el.dataset.h = html + speed + mode; el.innerHTML = html; dials(); $('#styb').onclick = styleDlg; $('#mgr').onclick = () => { toBase(); /* 같은 11명이면 처음 자리까지 그대로 되돌린다 */ const l = stage === 'prep' ? recent(me) : undefined; if (l && l.every((d) => mine.ps.some((p) => p.d.id === d.id)) && l.some((d, i) => mine.ps[i].d.id !== d.id)) lineup('now'); }; $<HTMLSelectElement>('#men').onchange = (e) => { const v = Number((e.target as HTMLSelectElement).value); change((q) => { q.mentality = v as Tactic['mentality']; }, ''); };
     el.querySelectorAll<HTMLElement>('[data-xi]').forEach((b) => (b.onclick = () => lineup(b.dataset.xi!))); bindShapes(el);
   }
-  const bindShapes = (root: HTMLElement) => root.querySelectorAll<HTMLSelectElement>('[data-shape]').forEach((q) => (q.onchange = () => { const v = q.value as Shape; change((t) => { t.base = v; t.pos = { in: {}, out: {} }; if (t.roles) t.roles = { in: suggest(t, 'in'), out: suggest(t, 'out') }; }, `기본 대형을 ${v}로 바꿉니다.`); }));
+  const bindShapes = (root: HTMLElement) => root.querySelectorAll<HTMLSelectElement>('[data-shape]').forEach((q) => (q.onchange = () => { const v = q.value as Shape; change((t) => { t.base = v; t.pos = { in: {}, out: {} }; if (t.roles) { t.roles = { in: suggest(t, 'in'), out: suggest(t, 'out') }; /* 골문 앞에서 끝내는 선수에게 가짜 9번 같은 안 맞는 역할이 돌아가지 않게 한다 */ seat(mine.ps.map((p) => p.d), t).forEach((d, i) => { if (!i || slotsOf(t, 'in')[i - 1][0] !== 'ST') return; const f = (k: string) => roleFit(d, 'in', 'ST', k), top = Object.keys(IN_ROLES.ST).sort((x, y) => f(y) - f(x))[0]; if (f(top) - f(t.roles!.in[i]) >= 0.5) t.roles!.in[i] = top; }); } }, `기본 대형을 ${v}로 바꿉니다.`); }));
   // ── 전술 지침 타일 ──
   let tileOpen = '', moreOpen = false;
   function insTab() {

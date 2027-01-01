@@ -123,6 +123,14 @@ export function bestEleven(players: PlayerData[], shape: Shape): PlayerData[] {
   return out;
 }
 
+/** 수비에서 공격까지 얼마나 앞에 서는지 0..3. 전문 선수가 모자라면 원래 자리와 가까운 선수가 메우게 한다 */
+const DEPTH: Record<Role, number> = { GK: 0, CB: 0, LB: 0.5, RB: 0.5, DM: 1, CM: 1.5, AM: 2.2, LW: 2.3, RW: 2.3, ST: 3 }, depthOf = (sub: string) => (/Centre-Back/.test(sub) ? 0 : /Back/.test(sub) ? 0.5 : /Defensive/.test(sub) ? 1 : /Central/.test(sub) ? 1.5 : /Attacking/.test(sub) ? 2.2 : /Midfield|Wing|Second/.test(sub) ? 2.3 : /Goal/.test(sub) ? 0 : 3);
+/** 대형을 바꿨을 때 지금 11명이 설 자리. 기본 자리에 앉힌 뒤, 공을 가졌을 때와 잃었을 때 가게 될 자리까지 보고 바꾸는 편이 나으면 맞바꾼다 (예: 투톱에서 누가 끝까지 전방에 남는지) */
+export function seat(l: PlayerData[], t: Tactic): PlayerData[] {
+  const R = rolesOf(t.base), I = slotsOf(t, 'in'), O = slotsOf(t, 'out'), out = arrange(l, t.base), v = (p: PlayerData, i: number) => p.ca * (fit(p, R[i]) + 0.5 * fit(p, I[i - 1][0]) + 0.3 * fit(p, O[i - 1][0])) + (R[i] === 'ST' ? 4 * (p.attrs.finishing + p.attrs.offTheBall) : 0) - 28 * Math.abs(DEPTH[R[i]] - depthOf(p.sub)) ** 2;
+  for (let go = true, n = 0; go && n < 20; n++) { go = false; for (let i = 1; i < 11; i++) for (let j = i + 1; j < 11; j++) if (v(out[j], i) + v(out[i], j) > v(out[i], i) + v(out[j], j) + 1) { [out[i], out[j]] = [out[j], out[i]]; go = true; } }
+  return out;
+}
 /** 정해진 11명을 대형의 자리에 가장 잘 맞게 앉힌다 */
 export function arrange(eleven: PlayerData[], shape: Shape): PlayerData[] {
   const roles = rolesOf(shape), gk = eleven.find((p) => p.sub === 'Goalkeeper') ?? eleven[0], F = eleven.filter((p) => p !== gk), N = 1 << 10, best = new Float64Array(N).fill(-1), pick = new Int8Array(N); best[0] = 0;
@@ -200,7 +208,7 @@ export class Match {
     const s = this.sides[team], old = s.tac;
     s.tac = tac;
     if (old.base !== tac.base) { // 기본 대형이 바뀌면 지금 선수들을 새 자리에 다시 앉힌다
-      const xi = arrange(s.ps.map((p) => p.d), tac.base), roles = rolesOf(tac.base);
+      const xi = seat(s.ps.map((p) => p.d), tac), roles = rolesOf(tac.base);
       s.ps = xi.map((d, i) => { const p = s.ps.find((q) => q.d === d)!; const n = s.make(d, roles[i]); return Object.assign(p, { a: n.a, role: roles[i] }); });
     }
     s.remap();

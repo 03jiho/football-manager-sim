@@ -209,3 +209,5 @@ svg.look .pl{cursor:pointer}svg.look{user-select:none}.mixn.hit{animation:hit 1.
 .toast{width:max-content}.sth b,.st{min-width:0}.duo{min-width:0}.sth em,.sth .tag{flex:none}
 @media(max-width:900px){.play .hold{bottom:74px;font-size:14.5px;padding:7px 12px}}
 @media(max-width:480px){.duo2 .tools button{padding:8px 7px}.duo2 .tools button[data-tab=opp] span,.duo2 .tools button[data-tab=tac] span,.duo2 #mt{display:none}.play.duo2 .tools button[data-tab=tac] .ic{display:block}.hud{gap:6px 4px}.tright{gap:4px}.sth{font-size:16px;gap:6px}}
+/* 휴대폰에서 화면을 아래로 당겨도 새로고침되지 않게 한다. 경기를 잃을 수 있다 */
+html,body{overscroll-behavior-y:none}
