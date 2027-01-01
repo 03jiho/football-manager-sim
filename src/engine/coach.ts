@@ -32,7 +32,7 @@ export class Coach {
     const swap = (p: P) => { const gk = p === A.ps[0], b = [...A.bench].filter((d) => (d.sub === 'Goalkeeper') === gk).sort((x, y) => y.ca * fit(y, p.role) - x.ca * fit(x, p.role))[0]; return b && m.canSub(A) && fit(b, p.role) > 0.6 ? b : null; };
     const change = (key: string, w: number, p: P, why: string) => { const b = swap(p); if (b) out.push({ key, w, text: `${why} ${j(name(b), '으로', '로').replace(/([가-힣])으로$/, (q, c: string) => ((c.charCodeAt(0) - 0xac00) % 28 === 8 ? c + '로' : q))} 바꾸시죠.`, label: `${name(b)} 투입`, sub: { o: p.d.id, i: b.id } }); };
     for (const p of on) if (p.hurt === 2) change('hurt' + p.d.id, 10, p, `${j(name(p.d), '이', '가')} 더는 못 뜁니다.`); else if (p.hurt === 1) change('hurt' + p.d.id, 6, p, `${name(p.d)}, 계속 절뚝입니다.`);
-    if (min > 54) { const tired = on.filter((p) => p !== A.ps[0] && p.energy < 60).sort((a, b) => a.energy - b.energy)[0]; if (tired) change('tired' + tired.d.id, 4 + (60 - tired.energy) * 0.1, tired, `${name(tired.d)}, 다리가 풀렸습니다.`); }
+    if (min > 54) { const tired = on.filter((p) => p !== A.ps[0] && p.energy < 64).sort((a, b) => a.energy - b.energy)[0]; if (tired) change('tired' + tired.d.id, 4 + (64 - tired.energy) * 0.1, tired, `${name(tired.d)}, 다리가 풀렸습니다.`); }
     const risky = on.find((p) => p.cards === 1 && p.rating < 6.6 && T.out.tackle >= 4); if (risky && min < 80) out.push({ key: 'card', w: 5, text: `${name(risky.d)}, 경고가 있는데 계속 거칠게 들어갑니다. 태클을 줄이라고 하시죠.`, label: '태클 신중하게', tac: tac((t) => { t.out.tackle = 2; }) });
     if (B.ps.some((p) => p.off) && diff <= 0 && T.mentality < 4) out.push({ key: 'man', w: 8, text: '저쪽이 한 명 적습니다. 넓게 쓰면서 밀어붙이면 틈이 납니다.', label: '넓게 밀어붙이기', tac: tac((t) => { t.mentality = up(t.mentality, 1); t.in.width = 5; }) });
     if (span >= 600) {

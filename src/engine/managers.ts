@@ -61,7 +61,7 @@ export const MANAGERS: Record<string, () => Manager> = {
 };
 /** 선수마다 맡기는 역할: [공 소유 시, 공 미소유 시]. 골키퍼부터 기본 대형 순서다. 감독 전술과 베스트 11을 보고 고른 추정값이다 */
 const ROLES: Record<string, [string, string]> = {
-  ars: ['bpgk cm cb bpd wcb am mpm wf ap inf af', 'swk tuck stop cover pfb screen bwm tw pf pw tf'],
+  ars: ['bpgk cm cb bpd wcb am mpm wf ap tw af', 'swk tuck stop cover pfb screen bwm tw pf pw tf'],
   liv: ['bpgk wb bpd cb fb dlp bbp wf free inf af', 'swk pfb stop cover hfb screen bwm pw pf pw pf'],
   avl: ['bpgk wb bpd cb fb bbp anchor hsw am inf af', 'swk hfb cover cb hfb bwm screen tw tf w sout'],
   bou: ['gk wb bpd cb fb bbp anchor wp ss inf dlf', 'swk pfb cover stop pfb wcm bwm pw pf pw st'],

@@ -121,7 +121,7 @@ export class Room {
       }
       case 'pause': if (this.phase !== 'play' || this.pause || !this.left[i]) return; this.left[i]--; this.skip = null; this.pause = { by: i, until: now + PAUSE_SEC * 1000 }; this.frame([]); return this.state(now);
       case 'resume': if (this.pause?.by !== i) return; this.pause = null; return this.state(now);
-      case 'half': if (this.phase !== 'play' || this.halfDone || this.tick < HALF_MIN) return; this.halfDone = true; this.skip = null; this.pause = { by: null, until: now + HALF_SEC * 1000 }; return this.state(now);
+      case 'half': if (this.phase !== 'play' || this.halfDone || this.tick < HALF_MIN) return; this.halfDone = true; this.skip = null; if (this.seats.every((s) => s?.ready && s.id != null)) { for (const s of this.seats) s!.ready = false; return this.state(now); } /* 둘 다 쉬는 시간이 열리기 직전에 이미 준비를 눌렀으면 바로 이어 간다 */ this.pause = { by: null, until: now + HALF_SEC * 1000 }; return this.state(now);
       case 'skip': if (!host || this.phase !== 'play' || this.pause || !(m.to > this.tick) || !(m.x > 1)) return; this.skip = { to: Math.min(MAX, Math.floor(m.to)), x: Math.min(300, m.x) }; return;
       case 'over': if (this.phase !== 'play' || this.tick < OVER_MIN) return; this.phase = 'over'; return this.state(now);
       case 'again': if (this.phase !== 'over') return; this.phase = 'lobby'; this.seed = this.roll(); for (const s of this.seats) if (s) s.ready = s.tac = false; return this.state(now);

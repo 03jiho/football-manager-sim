@@ -11,7 +11,7 @@ import { effOf, fit, noIns, roleIn, rolesOf, SHAPES, slotsOf, type Eff, type Rol
 export const W = 105, H = 68, DT = 0.2;
 export interface PlayerData { id: number; no: number; name: string; en: string; nat?: string; sub: string; foot: string; h: number; dob: string; img: string | null; /** 이번 시즌 실제로 선발로 선 자리에 얼마나 익숙한지 0..1 */ at?: Partial<Record<Role, number>>; ca: number; pa: number; paMin: number; paMax: number; attrs: Attrs; hidden: Record<string, number>; /** 있으면 추정 대신 이 특성을 쓴다 */ traits?: string[]; /** 지난 시즌 소속 */ prev?: string }
 export interface TeamData { id: string; name: string; short: string; players: PlayerData[]; /** 실제 주장과 키커 순서(선수 번호) */ duty?: { cap: number[]; pen: number[]; fk: number[]; cor: number[] }; /** 베스트 11, 감독의 기본 대형 자리 순서 */ xi?: number[]; /** 드래프트로 뽑은 팀. 구단은 유니폼만 빌린 것이라 더비 같은 이야기가 없다 */ draft?: boolean }
-export interface P { d: PlayerData; a: Attrs; role: Role; x: number; y: number; vx: number; vy: number; tx: number; ty: number; effort: number; energy: number; stun: number; run: number; cards: number; off: boolean; goals: number; /** 도움 수. 골이 취소되면 함께 거둔다 */ assists: number; rating: number; e: Eff; /** 사기 -1..1, 시간이 지나면 0으로 돌아온다 */ mood: number; /** 맡은 역할이 얼마나 몸에 맞는지 */ know: number; /** 최근 팀 터치에서 차지하는 몫 */ share: number; /** 경기 전 컨디션 0..1 */ cond: number; /** 0 없음, 1 참고 뛰는 중, 2 더 뛸 수 없음 */ hurt: 0 | 1 | 2; hurtAt: number }
+export interface P { d: PlayerData; a: Attrs; role: Role; x: number; y: number; vx: number; vy: number; tx: number; ty: number; effort: number; energy: number; stun: number; run: number; cards: number; off: boolean; goals: number; /** 도움 수. 골이 취소되면 함께 거둔다 */ assists: number; rating: number; e: Eff; /** 사기 -1..1, 시간이 지나면 0으로 돌아온다 */ mood: number; /** 맡은 역할이 얼마나 몸에 맞는지 */ know: number; /** 최근 팀 터치에서 차지하는 몫 */ share: number; /** 경기 전 컨디션 0..1 */ cond: number; /** 0 없음, 1 참고 뛰는 중, 2 더 뛸 수 없음 */ hurt: 0 | 1 | 2; hurtAt: number; /** 저지른 파울 */ fouls: number; /** 쏜 슛 */ shots: number }
 export type Ev = { t: number; team: 0 | 1; kind: 'goal' | 'shot' | 'save' | 'block' | 'corner' | 'foul' | 'yellow' | 'red' | 'offside' | 'sub' | 'tactic' | 'half' | 'full' | 'kick' | 'penalty' | 'steal' | 'injury' | 'var' | 'talk' | 'added'; text: string; /** 전반 1, 후반 2. 추가시간을 90+3분처럼 적는 데 쓴다 */ h: number; x?: number; y?: number; /** 볼 만한 정도: 1 종합, 2 주요, 3 핵심 */ w?: number; /** 몇 초 전부터 보여줄지 */ lead?: number; /** 골을 넣은 선수, 퇴장이나 부상을 당한 선수와 도운 선수 */ p?: number; a?: number };
 export interface Pass { x: number; y: number; tx: number; ty: number; ok: boolean; /** 준 선수와 받은 선수 */ a: number; b: number }
 /** 슛 하나. 좌표는 공격 방향이 오른쪽인 기준 */
@@ -28,48 +28,53 @@ type Flight = { team: 0 | 1; from: number; to: number; x0: number; y0: number; t
 
 /** 조정 값. scripts/tune.ts가 실제 경기 데이터와 전술 균형을 기준으로 찾은 것이다 */
 export const K = {
+  /** 이 안이면 자리를 잡았다고 보고 멈춰 선다(m) */ settle: 2.2,
+  /** 20m 넘게 떨어졌을 때 자리로 돌아가는 빠르기 */ farRun: 0.57, /** 자리를 서둘러 잡는 빠르기 */ brisk: 0.7, /** 공이나 공간으로 전력 질주하는 빠르기 */ full: 0.88, /** 침투 중 전력 질주가 아닌 마지막 몫(초의 두 배) */ dart: 1.9,
+  /** 슛이 한 선수에게 몰릴수록 본인이 아끼는 정도 */ hotShot: 0.02, /** 동료가 덜 찾는 정도 */ hotPass: 0.02, /** 중거리 슛 고집이 꺾이는 정도 */ hotFar: 1.4, /** 크로스가 그에게 덜 가는 정도 */ hotAir: 0.5,
+  /** 짧은 패스 지침이 가까운 동료를 찾게 하는 정도 */ shortPull: 0.00006,
+  /** 세트피스 헤더의 득점 확률 배수 */ headSet: 0.95, /** 흐름 속 헤더 */ headOpen: 0.6,
   /** 반대편 윙어가 먼 쪽 포스트로 좁혀 드는 정도 */ farPost: 0.6,
   /** 2선이 박스 앞까지 올라가는 정도 */ secondLine: 0.964,
   /** 수비가 붙어 있으면 먼 거리 슛을 접는 정도 */ crowded: 0.0644,
   /** 자기 진영에서 센터백이 앞으로 나와 붙는 정도 */ stepOut: 0.0978,
-  /** 골문 바로 앞 슛의 득점 확률 */ finish: 0.68,
+  /** 골문 바로 앞 슛의 득점 확률 */ finish: 0.6,
   /** 풀백이 공 반대편에서 박스 모서리로 들어오는 정도 */ fullBackIn: 0.8,
   /** 박스 모서리에 비어 있는 풀백에게 내주는 정도 */ fullBackPass: 0.06,
   /** 스트라이커가 먼 거리에서 때리는 정도 */ topFar: 0.25,
   /** 등지고 있는 스트라이커의 발밑을 덜 찾는 정도 */ topPass: 0.0195,
   /** 측면에서 안으로 파고드는 정도 */ cutIn: 0.7,
   /** 박스 안에서 수비가 몰린 곳을 덜 찾는 정도 */ boxMarked: 0.906,
-  /** 측면에서 크로스를 올리고 싶은 정도 */ crossBase: 0.00401,
+  /** 측면에서 크로스를 올리고 싶은 정도 */ crossBase: -0.013,
   /** 긴 공이 이어질 것이라고 믿는 정도 */ airTrust: 1.5,
-  /** 길게 찌르는 패스를 꺼리는 정도 */ longCost: 0.0049,
-  /** 막힌 수비 앞에서 중거리 슛을 고르는 정도 */ longShot: 0.115,
-  /** 수비 뒤로 뛰어드는 빈도 */ runFreq: 0.3,
+  /** 길게 찌르는 패스를 꺼리는 정도 */ longCost: 0.0095,
+  /** 막힌 수비 앞에서 중거리 슛을 고르는 정도 */ longShot: 0.135,
+  /** 수비 뒤로 뛰어드는 빈도 */ runFreq: 0.36,
   /** 뒷공간 패스의 위험을 얕보지 않는 정도 */ runRisk: 0,
   /** 자기 골문 앞에서 몸을 던져 막는 정도 */ boxTackle: 6,
   /** 판단의 흔들림. 클수록 덜 좋은 선택을 자주 한다 */ noise: 1.03,
   /** 패스가 빗나가는 정도 */ passErr: 1.5,
-  /** 자기 진영과 중원에서 공을 잃는 것을 더 꺼리는 정도 */ buildSafe: 0.378,
+  /** 자기 진영과 중원에서 공을 잃는 것을 더 꺼리는 정도 */ buildSafe: 0.3,
   /** 받는 사람 옆에 상대가 붙어 있을 때 꺼리는 정도 */ markedCost: 0.00626,
   /** 옆줄 가까이에서 부딪힌 공이 밖으로 나갈 확률 */ touchOut: 0.714,
-  /** 전력 질주가 아닐 때의 움직임 */ cruise: 0.765,
+  /** 전력 질주가 아닐 때의 움직임 */ cruise: 0.64,
   /** 공중볼에서 수비가 가지는 이점 */ aerialDef: 1.85,
-  /** 슛이 아닌 상황의 파울 비율 */ foulRate: 0.405,
+  /** 슛이 아닌 상황의 파울 비율 */ foulRate: 0.54,
   /** 압박하던 선수가 공이 빠져나간 뒤 늦는 시간(초, 강도 1단계당) */ presserLag: 0.022,
   /** 지쳤을 때 기술이 떨어지는 정도 */ fatigueSkill: 0.45,
   /** 높은 수비선 뒤로 찌르는 패스의 매력 */ behindBonus: 0.000632,
   /** 슛 길을 막은 수비 한 명당 xG 배수 */ blockerXg: 0.47,
   /** 공을 잃을 때 내주는 위험의 무게 */ loseCost: 0.742,
   /** 압박받을 때 길게 차는 경향 */ longUnderPress: 0.159,
-  /** 판단하는 데 걸리는 시간 배수 */ think: 1.5,
-  /** 패스 차단 확률 배수 */ intercept: 1.9,
+  /** 판단하는 데 걸리는 시간 배수 */ think: 1.38,
+  /** 패스 차단 확률 배수 */ intercept: 2.3,
   /** 드리블을 고를 때 드는 값 */ dribbleCost: 0.00709,
   /** 뛰는 동료를 보고 바로 찔러 줄 확률 */ seeRun: 0.569,
   /** 역할이 어울릴 때 얻는 것 */ suit: 0.02, /** 역할을 맡은 것만으로 분명해지는 몫 */ job: 0.012, /** 압박하는 역할이 먼저 나서는 거리(m) */ pressNear: 1, pressFar: 3, /** 플레이메이커를 찾는 정도 */ hub: 0.0034,
-  /** 슛을 아끼는 정도 */ shotCost: 0.063,
+  /** 슛을 아끼는 정도 */ shotCost: 0.1,
   /** 상대 수비선이 높을 때 침투가 느는 정도 */ runsHighLine: 1.18,
   /** 기본 모험심 */ riskBase: 0,
   /** 상대 진영에서 앞을 보는 정도 */ forwardBias: 5.75e-06,
-  /** 공격적 성향 위 단계의 효과 */ mentalityTop: 0.378,
+  /** 공격적 성향 위 단계의 효과 */ mentalityTop: 0.5,
   /** 기본 침투 빈도 */ runsBase: 0.143,
   /** 전개가 길어질 때 과감해지는 정도 */ urge: 1.51,
   /** 그때 슛을 서두르는 정도 */ urgeShot: 1.09,
@@ -90,10 +95,10 @@ export const K = {
   /** 두 팀 선발의 평균 능력 차를 경기 안에서 남기는 비율 */ gap: 0.34,
   /** 전환 지침이 균형일 때 역습으로 나가는 시간 비율 */ balancedRush: 0.3,
   /** 경기 전체 수준을 기준점으로 옮기는 정도 */ lift: 0.8,
-  /** 두 골 앞선 팀이 힘을 빼는 정도 */ easeOff: 1.4,
-  /** 압박 강도에 드는 체력 */ pressEnergy: 0.16,
+  /** 두 골 앞선 팀이 힘을 빼는 정도 */ easeOff: 2, /** 그때 슛을 아끼는 정도와 공을 돌리는 시간 */ easeShot: 0.045, easeThink: 0.3, /** 능력치 차이가 경기에 드러나는 폭 */ spread: 0.8,
+  /** 체력이 드는 몫: 이동, 고속 달리기, 전력 질주, 급가속 */ enRun: 0.0032, enHigh: 0.038, enSprint: 0.07, enTurn: 0.0013,
 };
-/** 엔진을 맞춘 기준: 아스널과 리버풀 선발 필드 선수의 평균 능력치 */
+/** 엔진을 맞춘 기준: 아스날과 리버풀 선발 필드 선수의 평균 능력치 */
 const REF = { corners: 10.5, crossing: 12.4, dribbling: 12.3, finishing: 10.8, firstTouch: 13.8, freeKicks: 10.3, heading: 11.6, longShots: 11.1, longThrows: 12.8, marking: 9.8, passing: 14.3, penalties: 11.2, tackling: 11.1, technique: 14.0, aggression: 13.2, anticipation: 13.8, bravery: 12.7, composure: 13.6, concentration: 13.5, decisions: 13.8, determination: 13.1, flair: 12.5, leadership: 14.3, offTheBall: 13.2, positioning: 11.3, teamwork: 13.7, vision: 14.2, workRate: 14.3, acceleration: 14.0, agility: 13.5, balance: 12.6, jumping: 11.8, naturalFitness: 12.2, pace: 14.3, stamina: 14.2, strength: 13.0, aerial: 2.1, command: 2.0, handling: 2.1, kicking: 2.1, oneOnOnes: 1.9, reflexes: 1.9, rushing: 1.9, throwing: 2.1 } as Attrs;
 /** 공을 뺏은 뒤 곧장 앞을 보는 시간(초). '상황 봐서'도 빈틈이 보이는 첫 순간에는 나간다 */
 const rush = (tac: Tactic, full: number) => (tac.trans.win === 'counter' ? full : tac.trans.win === 'balanced' ? full * K.balancedRush : 0);
@@ -143,8 +148,8 @@ export class Side {
   }
   make(d: PlayerData, role: Role): P {
     const f = 0.8 + 0.2 * fit(d, role), a = {} as Attrs;
-    for (const k in d.attrs) a[k as keyof Attrs] = d.attrs[k as keyof Attrs] * f + (this.adj[k as keyof Attrs] ?? 0);
-    return { d, a, role, x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, effort: 0.5, energy: 100, stun: 0, run: 0, cards: 0, off: false, goals: 0, assists: 0, rating: 6.5, e: effOf(undefined, role, role), mood: 0, know: 0, share: 0.09, cond: 0.6, hurt: 0, hurtAt: 0 };
+    for (const k in d.attrs) a[k as keyof Attrs] = (12.5 + (d.attrs[k as keyof Attrs] - 12.5) * K.spread) * f + (this.adj[k as keyof Attrs] ?? 0);
+    return { d, a, role, x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, effort: 0.5, energy: 100, stun: 0, run: 0, cards: 0, off: false, goals: 0, assists: 0, rating: 6.5, e: effOf(undefined, role, role), mood: 0, know: 0, share: 0.09, cond: 0.6, hurt: 0, hurtAt: 0, fouls: 0, shots: 0 };
   }
   remap() { this.inS = slotsOf(this.tac, 'in'); this.outS = slotsOf(this.tac, 'out'); this.ps.forEach((p, i) => { const a: Role = i ? this.inS[i - 1][0] : 'GK', b: Role = i ? this.outS[i - 1][0] : 'GK', id = p.d.id; const [ik, ir] = roleIn(this.tac, 'in', i, id), [ok, or] = roleIn(this.tac, 'out', i, id), own = (o: object) => (Object.keys(o).length ? K.job / 2 : 0);
     p.e = effOf(this.tac.players[id], a, b, i ? traitFx(p.d, a) : {}, ir.fx, or.fx); p.know = clamp((suits(p.d, 'in', a, ik) + suits(p.d, 'out', b, ok)) * 0.5 * K.suit + own(ir.fx) + own(or.fx), -0.05, 0.08); }); }
@@ -229,15 +234,17 @@ export class Match {
     if (this.over) return;
     this.t += DT * (this.dead?.k ?? 1); this.tickN++; this.since += DT;
     if (!this.extra && this.t >= 2700 * this.half - 15) { this.added = Math.min(510, this.added); this.extra = Math.max(1, Math.floor(this.added / 60)); this.ev(0, 'added', `대기심이 판을 듭니다. 추가시간은 ${this.extra}분입니다.`); }
-    if (this.t >= 2700 * this.half + this.added && !(this.flight?.shot) && this.dead?.kind !== 'penalty' && !this.review && !partying(this)) return this.endHalf(); // 마지막 순간의 골도 세레머니까지는 보고 끝낸다
+    if (this.t >= 2700 * this.half + this.added && !this.pushing() && !(this.flight?.shot) && this.dead?.kind !== 'penalty' && !this.review && !partying(this)) return this.endHalf(); // 마지막 순간의 골도 세레머니까지는 보고 끝낸다
     if (this.tickN % 2 === 0) { this.targets(0); this.targets(1); }
     this.move(); if (!this.dead) this.spread();
     if (this.dead) { const d = this.dead; d.gone += DT; d.wait -= DT; this.haul(d); if (d.wait <= 0) { const p = this.review || d.wait < -5 ? null : this.taker(d); if (!p || hypot(p.x - d.x, p.y - d.y) < 1.6) this.restart(); else d.k = 1; } return; }
     const st = this.sides[this.poss].st; st.poss += DT; this.age += DT; if (this.fx(this.poss, this.ball.x) > 66) this.last3 += DT;
     if (this.tickN % 10 === 0) this.sample();
-    if (this.tickN % 25 === 0) { const k = Math.floor(this.rnd() * 22), T = k < 11 ? 0 : 1, p = this.sides[T].ps[k % 11]; if (!p.off && hypot(p.vx, p.vy) > 5.5) this.hurtBy(p, T, p.energy < 60 ? 0.004 : 0.0015); }
+    if (this.tickN % 25 === 0) { const k = Math.floor(this.rnd() * 22), T = k < 11 ? 0 : 1, p = this.sides[T].ps[k % 11]; if (!p.off && hypot(p.vx, p.vy) > 5.5) this.hurtBy(p, T, p.energy < 65 ? 0.0062 : 0.0027); }
     if (this.owner) this.held(); else if (this.flight) this.fly(); else this.loose();
   }
+  /** 시간이 다 됐어도 코너킥이나 골문 앞 공격은 마저 보고 휘슬을 분다. 길어야 40초 */
+  private pushing() { if (this.t > 2700 * this.half + this.added + 40) return false; if (this.dead) return this.dead.kind === 'corner' || (this.dead.kind === 'free' && this.goalDist(this.dead.team, this.dead.x, this.dead.y) < 30); return this.fx(this.poss, this.ball.x) > 76; }
   private endHalf() {
     this.party = this.fuss = null; if (this.hurtCheck) this.injure(); for (const s of this.sides) for (const p of s.ps) p.rating = clamp(p.rating, 3, 10);
     if (this.half === 1) {
@@ -250,6 +257,8 @@ export class Match {
   sum() { let h = this.s; const f = (v: number) => { h = Math.imul(h ^ Math.floor(v * 1e6), 16777619); }; f(this.ball.x); f(this.ball.y); for (const s of this.sides) for (const p of s.ps) { f(p.x); f(p.y); f(p.energy); } return h | 0; }
   /** 두 골 넘게 앞서면 무리하지 않는다 */
   private ease(t: 0 | 1) { const d = this.sides[t].st.goals - this.sides[1 - t].st.goals; return d > 2 ? K.easeOff * 2 : d === 2 ? K.easeOff : 0; }
+  /** 두 골 앞서면 1, 세 골 넘게 앞서면 2 */
+  private cruise(t: 0 | 1) { const d = this.sides[t].st.goals - this.sides[1 - t].st.goals; return d > 2 ? 2 : d === 2 ? 1 : 0; }
   score() { const [a, b] = this.sides; return `${a.data.name} ${a.st.goals} : ${b.st.goals} ${b.data.name}`; }
 
   private sample() {
@@ -277,7 +286,7 @@ export class Match {
   private haul(d: Dead) {
     const b = this.ball; b.z *= 0.6; if (d.kind === 'var') return; const g = d.kind === 'kick' ? this.party : null;
     if (g?.kind === 'grab') { // 공을 집어 들고 중앙까지 뛴다
-      const p = this.who(g.mate); if (p && !p.off) { if (!g.got && d.gone > 0.8 && hypot(p.x - b.x, p.y - b.y) < 1.7) g.got = true; if (g.got) { const n = hypot(p.x - d.x, p.y - d.y); if (n > 1.5 && d.wait > 1) { b.x = p.x + (d.x > p.x ? 0.9 : -0.9); b.y = p.y + 0.3; } else { b.x = d.x; b.y = d.y; } b.vx = b.vy = 0; return; } }
+      const p = this.who(g.mate); if (p && !p.off) { if (!g.got && d.gone > 0.8 && hypot(p.x - b.x, p.y - b.y) < 1.7) g.got = true; if (g.got) { const n = hypot(p.x - d.x, p.y - d.y); if (n > 1.5 && d.wait > 2.4) { b.x = p.x + (d.x > p.x ? 0.9 : -0.9); b.y = p.y + 0.3; } else { const bx = d.x - b.x, by = d.y - b.y, r = hypot(bx, by), q = Math.min(1, (Math.max(5, r / Math.max(0.3, d.wait - 0.5)) * DT) / (r || 1)); b.x += bx * q; b.y += by * q; } b.vx = b.vy = 0; return; } }
     } if (d.gone < (d.kind === 'kick' ? 13 : 1.2)) { b.x = clamp(b.x + b.vx * DT, -1.9, W + 1.9); b.y = clamp(b.y + b.vy * DT, -2.6, H + 2.6); b.vx *= 0.88; b.vy *= 0.88; return; }
     const dx = d.x - b.x, dy = d.y - b.y, n = hypot(dx, dy), q = Math.min(1, Math.max(7, n / Math.max(0.4, d.wait - 0.8)) * DT / (n || 1)); b.x += dx * q; b.y += dy * q; b.vx = b.vy = 0;
   }
@@ -382,7 +391,7 @@ export class Match {
     this.poss = t;
     const tac = this.sides[t].tac, pr = this.pressure(p, t);
     const counter = this.since < rush(tac, 8), hold = this.since < 6 && tac.trans.win === 'hold';
-    this.think = K.think * (1.4 - tac.in.tempo * 0.16) * (counter ? K.counterThink + 0.2 : hold ? 1.5 : 1) * (1 - pr * 0.45) * (0.8 + this.rnd() * 0.5);
+    this.think = K.think * (1.52 - tac.in.tempo * 0.2) * (counter ? K.counterThink + 0.2 : hold ? 1.5 : 1) * (1 - pr * 0.45) * (0.8 + this.rnd() * 0.5) * (1 + K.easeThink * this.cruise(t));
   }
   /** 0(자유로움)..1(바로 앞에 상대) */
   private pressure(p: P, t: number) { let d = 99; for (const o of this.sides[1 - t].ps) if (!o.off && !o.stun) d = Math.min(d, hypot(o.x - p.x, o.y - p.y)); return clamp((5.5 - d) / 4.5, 0, 1); }
@@ -398,6 +407,7 @@ export class Match {
     if (this.dead) { this.deadTargets(t, set); return this.argue(t); }
     const inn = this.poss === t, gk = s.ps[0];
     set(gk, inn ? clamp(bx - 38 + gk.e.fw * 7, 5, 24 + gk.e.fw * 6) : clamp(3 + (bx - 45) * 0.13 - gk.e.drop * clamp((bx - 25) * 0.12, 0, 5), 1.5, 4 + tac.out.line * 2.2 + Math.max(0, -gk.e.drop) * 4), H / 2 + (by - H / 2) * (inn ? 0.1 : 0.16), 0.6);
+    const sh = this.flight; if (sh?.shot && sh.team !== t && !sh.shot.block) { set(gk, 2.6, 0, 1.3); gk.ty = clamp(sh.ty, H / 2 - 4.5, H / 2 + 4.5); } // 슛이 날아오는 쪽으로 몸을 던진다
     if (inn) {
       const fresh = this.since < 8, counter = this.since < rush(tac, 8), hold = fresh && tac.trans.win === 'hold';
       const mu = bend(tac.mentality) - this.ease(t), line = clamp(bx - 23, 11, 54 + (tac.out.line - 3) * 2), top = clamp(bx + 25 + tac.in.direct * 2.5 + mu * 2.5, 45, 97);
@@ -429,9 +439,9 @@ export class Match {
             const far = clamp(((H / 2 - by) * side + 6) / 14, 0, 1) * near * K.fullBackIn * clamp(0.6 + e.fw * 0.2 + mu * 0.1, 0.4, 1.3); x += (Math.min(offside - 0.8, bx + 3, 88) - x) * Math.min(1, far); y += (H / 2 + side * 12 - y) * Math.min(1, far) * 0.8; if (far > 0.4) push = 0.8;
           } else if (dp > 0.9 && bx > 78) y += (H / 2 + (by - H / 2) * 0.3 - y) * 0.4;
         }
-        set(p, x, y, running || (counter && dp > 0.4) ? 1 : push);
+        set(p, x, y, running ? (p.run > K.dart ? 1 : 0.92) : counter && dp > 0.4 ? 0.92 : push);
       }
-      if (this.flight && !this.flight.shot && this.flight.team === t && this.flight.to >= 0) { const r = s.ps[this.flight.to], f = this.flight; r.tx = f.tx; r.ty = f.ty; r.effort = 1; }
+      if (this.flight && !this.flight.shot && this.flight.team === t && this.flight.to >= 0) { const r = s.ps[this.flight.to], f = this.flight; r.tx = f.tx; r.ty = f.ty; r.effort = hypot(f.tx - r.x, f.ty - r.y) * f.speed > 4.6 * Math.max(1, f.len - f.gone) ? 1 : 0.9; } // 제때 닿을 공은 여유 있게 마중 나간다
     } else {
       const fresh = this.since < 5.5 + K.regroupExtra * Math.max(0, tac.out.pressLine + tac.out.line - 6), cp = fresh && tac.trans.loss === 'press', re = fresh && tac.trans.loss === 'regroup';
       const O = tac.out, limit = 38 + O.pressLine * 12;
@@ -494,7 +504,7 @@ export class Match {
     const d = this.dead!, s = this.sides[t], att = d.team === t;
     if (d.kind === 'var') return s.ps.forEach((p) => { p.tx = p.x; p.ty = p.y; p.effort = 0.2; });
     const G = partying(this); if (G) return partyMove(this, G, t, (i) => this.kickPos(t, i));
-    if (d.kind === 'kick') return s.ps.forEach((p, i) => { const [x, y] = this.kickPos(t, i); p.tx = x; p.ty = y; p.effort = 0.6; });
+    if (d.kind === 'kick') { s.ps.forEach((p, i) => { const [x, y] = this.kickPos(t, i); p.tx = x; p.ty = y; p.effort = 0.6; }); if (att && d.wait < 3.2) { const p = this.taker(d); p.tx = d.x - (t ? -0.5 : 0.5); p.ty = d.y; p.effort = 0.95; } return; } // 찰 선수는 미리 공 앞에 선다
     const bx = this.fx(t, d.x), by = this.fy(t, d.y);
     if (d.kind === 'corner' || (d.kind === 'free' && this.goalDist(d.team, d.x, d.y) < 41) || d.kind === 'penalty') {
       const tall = s.ps.map((p, i) => [p.a.jumping + p.a.heading, i] as const).filter((q) => q[1] && !s.ps[q[1]].off).sort((a, b) => b[0] - a[0]).map((q) => q[1]);
@@ -517,12 +527,13 @@ export class Match {
       const tired = K.tiredSpeed + (1 - K.tiredSpeed) * Math.min(1, p.energy / K.tiredFrom), vmax = (5.9 + p.a.pace * 0.17) * (p.hurt === 2 ? 0.45 : p.hurt ? 0.9 : 1) * tired * (p === this.owner ? 0.82 * 0.94 + p.a.dribbling * 0.005 : 1);
       if (p.stun > 0) { p.stun = Math.max(0, p.stun - DT); p.vx *= 0.6; p.vy *= 0.6; }
       const dx = p.tx - p.x, dy = p.ty - p.y, d = hypot(dx, dy) || 1e-6;
-      const far = d > 20 ? Math.max(p.effort, 0.85) : p.effort < 0.8 && p !== this.owner ? p.effort * K.cruise : p.effort, v = p.stun || (d < 1.6 && p.effort < 0.8 && p !== this.owner) ? 0 : Math.min(vmax * far, d / (p.effort > 0.8 || p === this.owner ? 0.45 : 2.5));
+      const far = p === this.owner ? p.effort : p.effort < 0.8 ? Math.max(p.effort * K.cruise, d > 20 ? K.farRun : 0) : p.effort < 0.93 ? p.effort * K.brisk : p.effort * K.full, v = p.stun || (d < K.settle && p.effort < 0.8 && p !== this.owner) ? 0 : Math.min(vmax * far, d / (p.effort > 0.8 || p === this.owner ? 0.45 : 2.5));
       let ax = (dx / d) * v - p.vx, ay = (dy / d) * v - p.vy; const am = hypot(ax, ay), lim = (4.2 + p.a.acceleration * 0.22) * tired * DT * 1.6;
       if (am > lim) { ax *= lim / am; ay *= lim / am; }
       p.vx += ax; p.vy += ay; p.x = clamp(p.x + p.vx * DT, -1, W + 1); p.y = clamp(p.y + p.vy * DT, -1, H + 1);
       const sp = hypot(p.vx, p.vy); s.st.run += sp * DT;
-      p.energy = Math.max(20, p.energy - (0.0011 + 0.00006 * sp * sp + (sp > 6.2 ? 0.0028 : 0)) * (1.5 - p.a.stamina * 0.035) * DT * rest * (4.4 + (this.poss !== (s === this.sides[0] ? 0 : 1) ? s.tac.out.intensity * s.tac.out.intensity * K.pressEnergy : 0.6)));
+      // 체력은 몸을 쓴 만큼만 준다: 걷는 속도를 넘는 이동, 고속 달리기, 전력 질주, 급가속과 급정지. 압박을 세게 걸면 더 뛰므로 저절로 더 든다
+      p.energy = Math.max(20, p.energy - (K.enRun * Math.max(0, sp - 1.5) + (sp > 5.5 ? K.enHigh : 0) + (sp > 7 ? K.enSprint : 0) + K.enTurn * (hypot(ax, ay) / DT)) * (1.5 - p.a.stamina * 0.035) * DT * rest);
     }
   }
 
@@ -547,7 +558,7 @@ export class Match {
       const T = this.sides[1 - t].tac.out, skill = o.a.tackling * 0.6 + o.a.anticipation * 0.25 + o.a.strength * 0.15, evade = p.a.dribbling * 0.5 + p.a.agility * 0.2 + p.a.balance * 0.15 + p.a.composure * 0.15;
       const last = 1 + K.boxTackle * clamp((26 - this.goalDist(t, p.x, p.y)) / 8, 0, 1); if (this.rnd() > (K.tackleRate + T.tackle * 0.002) * last * 0.55 * DT) continue;
       const box = this.goalDist(t, p.x, p.y) < 17 && this.fx(t, p.x) > W - 16.5 && Math.abs(p.y - H / 2) < 20;
-      const win = sig((skill * fresh01(o) - evade * fresh01(p)) * 0.16 - 0.05), foul = (K.foulRate + T.tackle * 0.05 + (o.a.aggression - 11) * 0.007) * (box ? 0.075 : 1) / last, r = this.rnd();
+      const win = sig((skill * fresh01(o) - evade * fresh01(p)) * 0.16 - 0.05), foul = (K.foulRate + T.tackle * 0.05 + (o.a.aggression - 11) * 0.007) * (box ? 0.06 : 1) / last / (1 + o.fouls * 0.3) * (o.cards ? 0.6 : 1), r = this.rnd();
       if (r < foul) { this.hurtBy(p, t, 0.02); return this.foul(o, p, t, box); }
       if (box && r < foul * 2.5) return this.check({ what: 'missed', team: t, keep: this.rnd() < 0.5, p: p.d.id, a: o.d.id, head: false, set: false, x: p.x, y: p.y }, `${p.d.name}, 박스 안에서 넘어집니다! 휘슬은 불리지 않았고, VAR이 들여다봅니다.`);
       if (this.rnd() < win) {
@@ -588,7 +599,7 @@ export class Match {
     const gk = p === s.ps[0], urge = gk || x < 38 ? 0 : this.urge(t);
     // 슛
     const gd = this.goalDist(t, p.x, p.y);
-    if (gd < 32 && !gk) { const xg = this.xg(p, t, false); consider(xg * (0.95 + tac.shoot * 0.05 + e.sh * 0.25) - K.shotCost - (gd > 11 ? K.crowded * pr * Math.min(1, (gd - 11) / 6) : 0) + (gd > 16.5 && gd < 29 ? K.longShot * (p.role === 'ST' ? K.topFar : 1.3) * (1 - pr * 0.6) * (p.a.longShots / 13) * (1 + e.sh * 0.8) * (0.4 + urge) : 0) + (tac.shoot - 3) * 0.0125 * (gd < 28 ? 1 : 0.3) + e.sh * (gd < 15 ? 0.015 : 0.005) + K.urgeShot * urge * 0.004 * (gd < 25 ? 1 : 0.4), -1, bt); }
+    if (gd < 32 && !gk) { const xg = this.xg(p, t, false); consider(xg * (0.95 + tac.shoot * 0.05 + e.sh * 0.25) - K.shotCost - K.easeShot * this.cruise(t) - (gd > 11 ? K.crowded * pr * Math.min(1, (gd - 11) / 6) : 0) + (gd > 16.5 && gd < 29 ? K.longShot * (p.role === 'ST' ? K.topFar : 1.3) * (1 - pr * 0.6) * (p.a.longShots / 13) * (1 + Math.min(0.6, e.sh) * 0.8) * (0.4 + urge) / (1 + this.hot(p) * K.hotFar) : 0) - this.hot(p) * K.hotShot + (tac.shoot - 3) * 0.016 * (gd < 28 ? 1 : 0.3) + mu * 0.018 * (gd < 28 ? 1 : 0.3) + e.sh * (gd < 15 ? 0.015 : 0.005) + K.urgeShot * urge * 0.004 * (gd < 25 ? 1 : 0.4), -1, bt); }
     // 드리블
     let ahead = 99; for (const q of o.ps) { if (q.off) continue; const qx = this.fx(t, q.x), qy = this.fy(t, q.y); if (qx > x - 1 && Math.abs(qy - y) < 5 + (qx - x) * 0.3) ahead = Math.min(ahead, hypot(qx - x, qy - y)); }
     const keep = clamp(1 - pr * (0.62 - p.a.dribbling * 0.018), 0.2, 1);
@@ -624,8 +635,8 @@ export class Match {
       const gain = value(tx, ty) * (tx > 62 && !wide ? 1 / (1 + K.boxMarked * crowd) : 1), lose = 0.011 + value(W - tx, ty) * K.loseCost + (x < 35 ? 0.012 : 0) + (x < 66 ? 0.02 * K.buildSafe : 0);
       let u = ok * (gain + 0.004) - ((1 - ok) * lose * (1 - K.urge * urge * 0.55)) / risk;
       if (urge) u += K.urge * urge * clamp((tx - x) / 14, -1, 1) * 0.0045;
-      u += (tx - x) * (0.00004 + 0.000084 * (1 - K.directScale) + (x > 45 ? K.forwardBias : 0) + tac.direct * 0.000028 * K.directScale + (counter ? K.counterForward : 0) + e.rk * 0.0001 + mu * 0.00003);
-      u += d > 25 ? (tac.direct - 3) * 0.0045 * K.directScale - K.longCost * (x < 45 ? 1 - pr * (0.7 + K.longUnderPress) : 1) : (3 - tac.direct) * 0.0002 * (25 - d) ;
+      u += (tx - x) * (0.00004 + 0.000084 * (1 - K.directScale) + (x > 45 ? K.forwardBias : 0) + tac.direct * 0.000028 * K.directScale + (counter ? K.counterForward : 0) + e.rk * 0.0001 + mu * 0.00007);
+      u += d > 25 ? (tac.direct - 3) * 0.0045 * K.directScale - K.longCost * (x < 45 ? 1 - pr * (0.7 + K.longUnderPress) : 1) : (3 - tac.direct) * (tac.direct < 3 ? K.shortPull : 0.0002) * (25 - d);
       u += q.e.hub * (q.role === 'ST' ? 0.62 : 1) * K.hub * (q.e.hub > 0 ? clamp(1.6 - q.share * 5.5, -0.6, 1) : 1) + (air ? q.e.aim * 0.006 : 0);
       if (gk) u += (d > 30 ? 1 : -1) * ((tac.keeper === 'long' ? 0.04 : tac.keeper === 'short' ? -0.05 : 0) - e.rk * 0.014);
       if (wide) u += (cr > 0 ? (1.5 * cr) / (cr + 0.5) : cr) * 0.017 + K.crossBase + K.urge * urge * 0.008; else if (Math.abs(ty - H / 2) > 20 && x > 55) u += (tac.cross - 3) * 0.0011;
@@ -634,6 +645,7 @@ export class Match {
       if (near < 3 && !wide) u -= K.markedCost * (1 - near / 3);
       if (q.role === 'ST' && !run && !wide && tx > 58) u -= K.topPass * Math.max(-1, 1 - Math.max(0, q.e.aim) * 0.6 - Math.max(0, q.e.hub) * 0.4);
       if ((q.role === 'LB' || q.role === 'RB') && !wide && tx > 79 && Math.abs(ty - H / 2) < 21 && near > 2) u += K.fullBackPass;
+      if (tx > 72) u -= Math.min(5, this.hot(q)) * K.hotPass * ok;
       if (q === this.lastPasser) u -= 0.0042;
       if (hold && tx > x + 12) u -= 0.006;
       if (i === 0) u -= x < 38 ? 0.001 : 0.006;
@@ -676,11 +688,13 @@ export class Match {
     this.lastPasser = p; this.owner = null; if (q) q.run = 0;
   }
   /** 약한 발로 몰린 상태인가: 지시가 있고, 양발이 아니며, 수비가 앞에 붙어 있을 때 */
+  /** 평소 몫(90분에 네 개쯤)보다 더 쏜 슛 수. 많이 쏜 선수에게는 수비가 더 붙고 동료도 다른 길을 찾는다 */
+  private hot(p: P) { return Math.max(0, p.shots - 1.2 - this.t / 2000); }
   private weak(p: P, t: 0 | 1) { return !!this.sides[1 - t].tac.foes?.[p.d.id]?.weak && p.d.foot !== 'both' && this.pressure(p, t) > 0.35; }
   private crossIn(p: P, t: 0 | 1) {
     const s = this.sides[t], c = s.ps.map((q, i) => [q, i] as const).filter(([q, i]) => i && q !== p && !q.off && this.goalDist(t, q.x, q.y) < 17);
     if (!c.length) return; // 짧게 시작
-    const w = c.map(([q]) => { const h = q.a.heading + q.a.jumping; return h; }); let r = this.rnd() * w.reduce((a, b) => a + b, 0), k = 0; while ((r -= w[k]) > 0 && k < c.length - 1) k++;
+    const w = c.map(([q]) => { return (q.role === 'CB' ? 0.7 : 1) * (q.a.heading + q.a.jumping) / (1 + this.hot(q) * K.hotAir); }); let r = this.rnd() * w.reduce((a, b) => a + b, 0), k = 0; while ((r -= w[k]) > 0 && k < c.length - 1) k++;
     this.pass(p, t, c[k][1], c[k][0].x, c[k][0].y, true, true);
   }
 
@@ -727,7 +741,7 @@ export class Match {
       return this.take(p, t);
     }
     if (f.cross && p !== this.sides[wt].ps[0]) { // 걷어내기
-      this.flight = null; b.z = 0; if (this.rnd() < 0.21) return this.corner(t);
+      this.flight = null; b.z = 0; if (this.rnd() < 0.27) return this.corner(t);
       const a = (this.rnd() - 0.5) * 2.2; b.vx = (wt ? -1 : 1) * cos(a) * 14; b.vy = sin(a) * 14; return;
     }
     if (this.touch(this.rnd() < 0.7 ? t : wt, p)) return; this.take(p, wt);
@@ -762,16 +776,16 @@ export class Match {
   private corner(t: 0 | 1) { const top = this.ball.y < H / 2; this.sides[t].st.corners++; this.ev(t, 'corner', this.line(`${this.sides[t].data.name}, 코너킥을 얻어냅니다.`, `${this.sides[t].data.name}의 코너킥입니다.`, `코너킥. ${this.sides[t].data.name} 선수들이 박스로 올라갑니다.`)); this.setDead('corner', t, this.fx(t, W - 0.4), top ? 0.4 : H - 0.4, 38); }
 
   private foul(o: P, p: P, t: 0 | 1, box: boolean) {
-    const f = (1 - t) as 0 | 1, S = this.sides[f]; S.st.fouls++; o.rating -= 0.05;
+    const f = (1 - t) as 0 | 1, S = this.sides[f]; S.st.fouls++; o.fouls++; o.rating -= 0.05;
     const danger = this.goalDist(t, p.x, p.y) < 30 || (this.since < 7 && this.fx(t, p.x) > 45), gk = o === S.ps[0]; let card: Review['card'];
     const sent = !box && this.rnd() < 0.0035 + (o.a.aggression - 11) * 0.0003 && !o.cards && !gk; // 골키퍼는 퇴장시키지 않는다. 골문이 비면 경기가 되지 않는다
     if (sent) {
       S.st.yellow++; o.cards = Math.max(1, o.cards); this.ev(f, 'yellow', `${o.d.name}, 발이 높았습니다! 일단 옐로카드.`, o.x, o.y);
       return this.check({ what: 'red', team: f, keep: this.rnd() < 0.4, p: o.d.id, a: p.d.id, head: false, set: false, x: p.x, y: p.y }, '주심이 이어폰에 손을 댑니다. 레드카드 여부, VAR 확인 중.');
     }
-    if (this.rnd() < ((danger ? 0.29 : 0.12) + (o.a.aggression - 11) * 0.007) * (o.cards ? 0.24 : 1) && !(gk && o.cards)) {
+    if (this.rnd() < ((danger ? 0.27 : 0.105) + Math.min(0.24, (o.fouls - 1) * 0.08) + (o.a.aggression - 11) * 0.007) * (o.cards ? 0.24 : 1) && !(gk && o.cards)) {
       card = o.cards ? 'red' : 'yellow'; o.cards++; S.st.yellow++; if (o.cards === 2) { S.st.red++; o.off = true; this.fuss = { team: f, x: p.x, y: p.y, at: this.tickN }; this.ev(f, 'red', `${o.d.name}, 두 번째 옐로카드! 퇴장입니다!`, o.x, o.y, 0, o.d.id); } else this.ev(f, 'yellow', `${o.d.name}, ${this.since < 7 && danger ? '역습을 끊습니다. 옐로카드.' : danger ? '위험한 위치에서 잡아챕니다. 옐로카드.' : this.rnd() < 0.5 ? '태클이 늦었습니다. 옐로카드.' : '깊은 태클입니다. 주심이 카드를 꺼냅니다.'}`, o.x, o.y);
-    } else this.ev(f, 'foul', `${o.d.name}의 파울.`, o.x, o.y);
+    } else { const A = o.d.name, B = p.d.name; this.ev(f, 'foul', this.line(`${A}의 파울.`, `휘슬이 울립니다. ${A}의 반칙입니다.`, `${A}, ${B}의 발을 걸었습니다. 파울.`, `${A}의 태클이 늦었습니다. 프리킥입니다.`, `${A}, ${B}의 유니폼을 잡아당깁니다. 파울.`, `${B}의 발이 먼저였습니다. ${A}의 파울.`, `${A}, 몸싸움이 과했다는 판정입니다.`), o.x, o.y); }
     if (box) {
       this.ev(t, 'penalty', `페널티킥! ${o.d.name}의 반칙, ${p.d.name} 넘어집니다!`, o.x, o.y); this.fuss = { team: f, x: p.x, y: p.y, at: this.tickN }; const v = this.rnd();
       if (v < 0.5) return this.check({ what: 'pen', team: t, keep: v > 0.14, card, p: p.d.id, a: o.d.id, head: false, set: false, x: p.x, y: p.y }, '페널티킥이 맞는지 VAR 확인 중입니다.');
@@ -785,16 +799,16 @@ export class Match {
     const x = this.fx(t, p.x), dx = W - x, dy = Math.abs(p.y - H / 2), d = hypot(dx, dy);
     let g = K.finish * exp(-Math.max(0, d - 2) / 7) * pow(clamp(dx / d + 0.08, 0.03, 1), 0.8) + 0.004; this.wall = 0;
     for (const o of this.sides[1 - t].ps.slice(1)) { if (o.off) continue; const ox = this.fx(t, o.x), k = (ox - x) / (dx || 1); if (k > 0.02 && k < 1 && Math.abs(o.y - (p.y + (H / 2 - p.y) * k)) < 1.2 + k * 1.6) { g *= head ? 0.8 : K.blockerXg; this.wall++; } }
-    return g * (!head && this.weak(p, t) ? 0.8 : 1) * (1 - this.pressure(p, t) * 0.25) * (head ? (this.t - this.setT < 6 ? 1.1 : 0.66) : 1);
+    return g * (!head && this.weak(p, t) ? 0.8 : 1) * (1 - this.pressure(p, t) * 0.25) * (head ? (this.t - this.setT < 6 ? K.headSet : K.headOpen) : 1);
   }
   private shoot(p: P, head: boolean, fixed?: number, skill?: number) {
     const t = this.ot, s = this.sides[t], gk = this.sides[1 - t].ps[0], xg = fixed ?? this.xg(p, t, head);
     const sk = skill ?? (head ? p.a.heading : this.goalDist(t, p.x, p.y) > 18 ? p.a.longShots : p.a.finishing * 0.75 + p.a.composure * 0.25), gs = gk.a.reflexes * 0.5 + gk.a.handling * 0.2 + gk.a.oneOnOnes * 0.3;
-    const out = this.fx((1 - t) as 0 | 1, gk.x), goal = this.rnd() < clamp(xg * (1 + clamp((out - 10) * 0.05, 0, 0.5)) * (1 + (sk - 13) * 0.035) * (1 - (gs - 15) * 0.03), 0.002, 0.92), r = this.rnd(), block = !goal && !fixed && r < 0.27 + K.wallBlock * this.wall, on = goal || (!block && r > 0.72);
+    const out = this.fx((1 - t) as 0 | 1, gk.x), goal = this.rnd() < clamp(xg * (1 + clamp((out - 10) * 0.05, 0, 0.5)) * (1 + (sk - 13) * 0.035) * (1 - (gs - 15) * 0.03), 0.002, 0.92), r = this.rnd(), block = !goal && !fixed && r < 0.27 + K.wallBlock * this.wall, on = goal || (!block && r > 0.755);
     if (p.role === 'ST') s.st.stShots++;
     if (this.fx(t, p.x) < W - 16.5 || Math.abs(p.y - H / 2) > 20.16) s.st.farShots++;
     if (this.high) { s.st.highShots++; this.high = false; }
-    s.st.shots++; s.st.xg += xg; s.seg.shots++; s.seg.xg += xg; if (on) s.st.sot++; this.setShot = !!fixed;
+    s.st.shots++; p.shots++; s.st.xg += xg; s.seg.shots++; s.seg.xg += xg; if (on) s.st.sot++; this.setShot = !!fixed;
     if (fixed === undefined && this.lastPasser === null) this.assist = null;
     const gx = this.fx(t, W + (goal ? 1.4 : 0)), side = this.rnd() < 0.5 ? -1 : 1, ty = H / 2 + side * (on ? this.rnd() * 3.2 : 4.4 + this.rnd() * 4);
     let ex = gx, ey = ty; if (block) { const k = 0.25 + this.rnd() * 0.2; ex = p.x + (gx - p.x) * k; ey = p.y + (ty - p.y) * k; }
@@ -815,14 +829,14 @@ export class Match {
       s.st.goals++; p.goals++; p.rating = Math.min(10, p.rating + 1); for (const q of s.ps) q.mood = clamp(q.mood + (q === p ? 0.4 : 0.15), -1, 1); const calm = clamp((dutyOf(this.sides[other], 'cap').a.leadership - 8) / 12, 0, 1); for (const q of this.sides[other].ps) q.mood = clamp(q.mood - 0.15 * (1 - calm * 0.7), -1, 1); const a = !this.setShot && this.assist && this.assist !== p && s.ps.includes(this.assist) ? this.assist : null; if (a) a.rating += 0.5;
       this.ev(t, 'goal', `${this.goalWord(t)} ${p.d.name}${h.head ? '의 헤더' : ''}!${a ? ` ${a.d.name}의 도움.` : ''} ${this.score()}`, f.x0, f.y0); Object.assign(this.events[this.events.length - 1], { p: p.d.id, a: a?.d.id }); if (a) a.assists++; gk.rating -= 0.25;
       const T = this.tight; if (T && this.t - T.t < 12 && !this.setShot) return this.check({ what: 'goal', team: t, keep: T.by <= 0, p: p.d.id, a: a?.d.id ?? -1, head: h.head, set: this.t - this.setT < 14, x: this.fx(t, W - 12), y: f.y0 }, '잠깐만요, VAR입니다. 오프사이드 여부를 봅니다.');
-      if (!this.setShot && this.rnd() < 0.15) return this.check({ what: 'goal', why: 'foul', team: t, keep: this.rnd() < 0.55, p: p.d.id, a: a?.d.id ?? -1, head: h.head, set: this.t - this.setT < 14, x: this.fx(t, W - 12), y: f.y0 }, '주심이 이어폰에 손을 댑니다. 골 직전 반칙 여부, VAR 확인 중.');
+      if (!this.setShot && this.rnd() < 0.15) return this.check({ what: 'goal', why: 'foul', team: t, keep: this.rnd() < 0.42, p: p.d.id, a: a?.d.id ?? -1, head: h.head, set: this.t - this.setT < 14, x: this.fx(t, W - 12), y: f.y0 }, '주심이 이어폰에 손을 댑니다. 골 직전 반칙 여부, VAR 확인 중.');
       this.cheer(t, p.d.id, a?.d.id ?? -1); return this.kickoff(other);
     }
     p.rating += h.on ? 0.05 : -0.02;
-    if (h.block) { this.ev(t, 'block', this.line(`${p.d.name}의 ${how}, 수비가 몸으로 막습니다.`, `${p.d.name}, 때려 봅니다! 수비 맞고 굴절.`, `${p.d.name}의 ${how}! 수비에 걸립니다.`), f.x0, f.y0, h.xg); if (this.rnd() < 0.38) return this.corner(t); b.vx = this.gauss() * 6; b.vy = this.gauss() * 6; return; }
+    if (h.block) { this.ev(t, 'block', this.line(`${p.d.name}의 ${how}, 수비가 몸으로 막습니다.`, `${p.d.name}, 때려 봅니다! 수비 맞고 굴절.`, `${p.d.name}의 ${how}! 수비에 걸립니다.`), f.x0, f.y0, h.xg); if (this.rnd() < 0.44) return this.corner(t); b.vx = this.gauss() * 6; b.vy = this.gauss() * 6; return; }
     if (!h.on) { this.ev(t, 'shot', h.xg > 0.2 ? this.line(`${p.d.name}! 이걸 놓칩니다!`, `${p.d.name}의 ${how}, 골대 옆으로 살짝! 땅을 칩니다.`, `완벽한 기회였는데요! ${p.d.name}, 빗나갑니다.`) : this.line(`${p.d.name}의 ${how}, 골대를 벗어납니다.`, `${p.d.name}, 과감하게 노려 봤지만 빗나갑니다.`, `${p.d.name}의 ${how}, 크게 뜹니다.`, `${p.d.name}의 ${how}, 골문을 외면합니다.`, `${p.d.name}의 ${how}, 골키퍼가 그대로 흘려보냅니다.`), f.x0, f.y0, h.xg); return this.goalKick(other); }
     gk.rating += 0.12; this.ev(t, 'save', h.xg > 0.2 ? this.line(`${p.d.name}의 ${how}! ${gk.d.name}, 슈퍼세이브!`, `${gk.d.name}! 팀을 구해냅니다! ${p.d.name}, 머리를 감싸쥡니다.`) : this.line(`${p.d.name}의 ${how}, ${gk.d.name} 정면입니다.`, `${p.d.name}, 유효슛. ${gk.d.name}, 안전하게 처리합니다.`, `${gk.d.name}, ${p.d.name}의 ${how}을 막아냅니다.`).replace('헤더을', '헤더를'), f.x0, f.y0, h.xg);
-    const r = this.rnd(); if (r < 0.32) return this.corner(t); if (r < 0.41) { b.x = this.fx(t, W - 5); b.vx = (t ? 1 : -1) * 5; b.vy = this.gauss() * 5; return; }
+    const r = this.rnd(); if (r < 0.36) return this.corner(t); if (r < 0.45) { b.x = this.fx(t, W - 5); b.vx = (t ? 1 : -1) * 5; b.vy = this.gauss() * 5; return; }
     gk.x = this.fx(t, W - 3); gk.y = b.y; this.take(gk, other); this.think = 3;
   }
 }

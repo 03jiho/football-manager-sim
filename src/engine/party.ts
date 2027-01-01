@@ -59,14 +59,14 @@ export function partyMove(m: Match, g: Party, t: 0 | 1, home: (i: number) => [nu
       return star && u < 1.4 ? go(p, p.x, p.y, 0.2) : back(p, i, 0.8);
     }
     if (!star && k < 0) return u < 2.5 ? go(p, p.x + (X(W / 2) - p.x) * 0.02, p.y, 0.3) : back(p, i, 0.32);
-    if (g.kind === 'pile') return star ? go(p, X(W - 7), Y(6), u < 5 ? 1 : 0.4) : near(u > 5 ? 0.7 + (k % 3) * 0.75 : 1.4, 1);
-    if (g.kind === 'fans') { const [x, y] = crowdSpot(g); if (g.team && hypot(hero.x - x, hero.y - y) > 60 && star) return go(p, X(W - 3), Y(12), 0.95); return star ? go(p, x, y, 0.95) : u < 2 ? near(2.6) : go(p, hero.x - (x > W / 2 ? 1 : -1) * (0.8 + (k % 2) * 1.6), hero.y + (k - 2.5) * 1.9, 0.95); }
-    if (g.kind === 'bench') return star ? go(p, W / 2 + (t ? 8 : -8), H - 0.6, 0.95) : near(1.9);
-    if (g.kind === 'slide') return star ? go(p, X(W - 8), Y(7), u < 4 ? 1 : 0.5) : u < 3.2 ? near(6, 0.85) : near(2);
+    if (g.kind === 'pile') return star ? go(p, X(W - 7), Y(6), u < 5 ? 1 : 0.4) : go(p, hero.x + cos(k < 4 ? k * 1.571 : (k - 4) * 1.257 + 0.5) * (k < 4 ? 1.9 : 3.9), hero.y + sin(k < 4 ? k * 1.571 : (k - 4) * 1.257 + 0.5) * (k < 4 ? 1.9 : 3.9), 1);
+    if (g.kind === 'fans') { const [x, y] = crowdSpot(g); if (g.team && hypot(hero.x - x, hero.y - y) > 60 && star) return go(p, X(W - 3), Y(12), 0.95); return star ? go(p, x, y, 0.95) : u < 2 ? near(2.6) : go(p, hero.x - (x > W / 2 ? 1 : -1) * (1.7 + (k % 2) * 2), hero.y + (k - 2.5) * 2.1, 0.95); }
+    if (g.kind === 'bench') return star ? go(p, W / 2 + (t ? 8 : -8), H - 0.9, 0.95) : go(p, hero.x + cos(-0.15 - k * 0.71) * 2.9, hero.y + sin(-0.15 - k * 0.71) * 2.9, 0.92); // 벤치 앞을 반원으로 둘러싼다
+    if (g.kind === 'slide') return star ? go(p, X(W - 8), Y(7), u < 4 ? 1 : 0.5) : u < 3.2 ? near(6, 0.85) : near(2.5);
     if (g.kind === 'flag') return star ? (hypot(p.x - X(W - 2.4), p.y - Y(2.4)) < 5 && u > 2 ? go(p, X(W - 2.4) + cos(u * 1.6) * 1.5 * (X(1) > 50 ? 1 : -1), Y(2.4 + 1.5 * (1 + sin(u * 1.6)) * 0.5), 0.81) : go(p, X(W - 3.4), Y(3.4), 0.95)) : near(3, 0.85);
     if (g.kind === 'plane') return star ? go(p, X(W - 10 - Math.max(0, u - 3.5) * 5), Y(7 + sin(u * 1.7) * 4.5), 0.9) : u < 4 ? near(7, 0.8) : near(2.6, 0.95);
     if (g.kind === 'assist') { if (!mate) return star ? go(p, X(W - 12), Y(12), 0.8) : near(2); if (star) return u < 1 ? go(p, p.x, p.y, 0.2) : go(p, mate.x, mate.y, hypot(mate.x - p.x, mate.y - p.y) < 1.7 ? 0.1 : 0.85); return p === mate ? go(p, hero.x, hero.y, hypot(hero.x - p.x, hero.y - p.y) < 1.7 ? 0.1 : 0.95) : u < 4 ? near(5, 0.7) : near(2.1, 0.85); }
-    if (g.kind === 'line') return go(p, X(W - 12 - (star ? 0 : (k + 1) * 2.5)), Y(3.4), 0.95);
+    if (g.kind === 'line') return go(p, X(W - 12 - (star ? 0 : (k + 1) * 2.8)), Y(3.4), 0.95);
     if (g.kind === 'huddle') return star ? go(p, X(W - 17), Y(17), 0.85) : near(2.5, u < 4 ? 0.95 : 0.82, u > 4 ? u * 0.55 : 0);
     if (g.kind === 'own') return star ? go(p, X(W - 7), Y(10), 0.9) : u < 5.5 ? near(6.5, 0.75) : near(1.9, 0.85);
     // calm, quiet: 걸어서 돌아가고 가까운 동료만 어깨를 두드린다

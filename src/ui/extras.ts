@@ -50,8 +50,8 @@ export class Extras {
   private after(m: Match) {
     const E = this.end!, u = (this.now - E.at) / 1000, dt = Math.min(0.5, (this.now - this.lastEnd) / 1000 || 0); this.lastEnd = this.now; if (u < 0.9) return;
     const cx = [0, 1].map((t) => { const L = [...Array(10).keys()].map((i) => t * 11 + i + 1).filter((i) => !m.sides[t].ps[i % 11].off); return [L.reduce((a, i) => a + E.x[i], 0) / L.length, L.reduce((a, i) => a + E.y[i], 0) / L.length]; });
-    for (let i = 0; i < 22; i++) { const t = i < 11 ? 0 : 1, k = i % 11, a = k * 0.571; let tx = E.x[i], ty = E.y[i], v = 0;
-      if (E.win === t) { v = u < 4.2 ? 7.5 : 5; if (u < 4.2) { tx = cx[t][0] + Math.cos(a) * 3.2; ty = cx[t][1] + Math.sin(a) * 3.2; } else { tx = t ? 5 : W - 5; ty = (t ? 14 : H / 2) + (k - 5) * 2.5; } }
+    for (let i = 0; i < 22; i++) { const t = i < 11 ? 0 : 1, k = i % 11, a = k < 5 ? k * 1.257 : (k - 5) * 1.047 + 0.4, r = k < 5 ? 2.6 : 5.3; let tx = E.x[i], ty = E.y[i], v = 0;
+      if (E.win === t) { v = u < 4.2 ? 7.5 : 5; if (u < 4.2) { tx = cx[t][0] + Math.cos(a) * r; ty = cx[t][1] + Math.sin(a) * r; } else { tx = t ? 5 : W - 5; ty = (t ? 16 : H / 2) + (k - 5) * 2.9; } }
       else if (E.win < 0 || k % 3) { v = u < 2.4 ? 0 : 2.4; tx = W / 2 + (t ? 1.4 : -1.4); ty = H / 2 + (k - 5) * 3; }
       const dx = tx - E.x[i], dy = ty - E.y[i], d = Math.hypot(dx, dy); if (d > 0.1) { E.x[i] += (dx / d) * Math.min(d, v * dt); E.y[i] += (dy / d) * Math.min(d, v * dt); } }
   }

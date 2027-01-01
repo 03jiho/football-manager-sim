@@ -28,20 +28,46 @@ export class Pitch {
     this.k = Math.min(w / (W + 10), (h - this.top - this.bottom) / (H + 5.8)); const k = this.k; this.ox = (w - W * k) / 2; this.oy = this.top + (h - this.top - this.bottom - H * k) / 2;
     const key = [w, h, dpr, this.top, this.bottom, m.sides[0].data.id, m.sides[1].data.id].join(); if (this.bgKey !== key) { this.bgKey = key; this.stadium(w, h, dpr, [cheer(kit(m, 0)[0]), cheer(kit(m, 1)[0])]); } c.drawImage(this.bg!, 0, 0, w, h); this.stir(m, [cheer(kit(m, 0)[0]), cheer(kit(m, 1)[0])]);
     const mix = (p: number, q: number) => p + (q - p) * u;
-    const x0 = (i: number) => mix(a.x[i], b.x[i]), y0 = (i: number) => mix(a.y[i], b.y[i]), ex = this.ex, ids = m.sides.flatMap((s) => s.ps.map((p) => p.d.id)); ex.step(m, x0, y0, Math.max(0, at - this.lastAt)); this.lastAt = at;
-    const px = (i: number) => ex.at(i)?.[0] ?? x0(i) + ex.shift(i, ids[i])[0], py = (i: number) => ex.at(i)?.[1] ?? y0(i) + ex.shift(i, ids[i])[1];
+    this.ease(m, a, b, mix, at); const x0 = (i: number) => this.sx[i], y0 = (i: number) => this.sy[i], ex = this.ex, ids = m.sides.flatMap((s) => s.ps.map((p) => p.d.id)); ex.step(m, x0, y0, Math.max(0, at - this.lastAt)); this.lastAt = at;
+    const r = Math.max(9, 1.36 * k), fx = new Float32Array(22), fy = new Float32Array(22); for (let i = 0; i < 22; i++) { const e = ex.at(i), s = ex.shift(i, ids[i]); fx[i] = e ? e[0] : x0(i) + s[0]; fy[i] = e ? e[1] : y0(i) + s[1]; } this.apart(m, fx, fy, partying(m) || m.over ? Math.min(4, (1.5 * r) / k) : 2.3);
+    const px = (i: number) => fx[i], py = (i: number) => fy[i];
     if (v.shape) for (const t of [0, 1]) this.block(m, t, px, py);
     // 전술을 바꾼 직후: 선수들이 가는 곳을 보여준다
     if (v.aim > 0) { c.globalAlpha = Math.min(1, v.aim); c.strokeStyle = '#ffe08a'; c.lineWidth = 2; c.setLineDash([5, 4]); m.sides[v.me].ps.forEach((p, i) => { if (!i || p.off) return; const j = v.me * 11 + i; if (Math.hypot(p.tx - px(j), p.ty - py(j)) < 1.5) return; c.beginPath(); c.moveTo(this.X(px(j)), this.Y(py(j))); c.lineTo(this.X(p.tx), this.Y(p.ty)); c.stroke(); c.beginPath(); c.arc(this.X(p.tx), this.Y(p.ty), 1.5 * k, 0, 7); c.stroke(); }); c.setLineDash([]); c.globalAlpha = 1; }
-    const r = Math.max(9, 1.36 * k), order = [...Array(22).keys()].sort((i, j) => py(i) - py(j));
+    const has = (i: number) => (m.sides[i < 11 ? 0 : 1].ps[i % 11] === m.owner ? 1 : 0), order = [...Array(22).keys()].sort((i, j) => has(i) - has(j) || py(i) - py(j));
     this.scuffs(m, px, py, r); this.walk(m, r);
-    for (const i of order) { const t = i < 11 ? 0 : 1, p = m.sides[t].ps[i % 11]; if (p.off) continue; const q = ex.pose(m, i, p), x = this.X(px(i)) + q.dx * r, y = this.Y(py(i)) - q.hop * r, col = kit(m, i % 11 ? t : t + 2); if (q.hop > 0.05) { c.fillStyle = '#00000038'; c.beginPath(); c.ellipse(x, y + q.hop * r + r * 0.5, r * 0.8, r * 0.42, 0, 0, 7); c.fill(); } this.arms(x, y, r, q, col); this.player(p, x, y, q.low ? r * 0.88 : r, col, v, p === m.owner); }
-    this.officials(m, mix(a.bx, b.bx), mix(a.by, b.by), px, r, at); this.party(m, r, px, py);
-    const bx = mix(a.bx, b.bx), by = mix(a.by, b.by), z = mix(a.bz, b.bz);
+    for (const i of order) { const t = i < 11 ? 0 : 1, p = m.sides[t].ps[i % 11]; if (p.off) continue; const q = this.limb(i, ex.pose(m, i, p)), x = this.X(px(i)) + q.dx * r, y = this.Y(py(i)) - q.hop * r, col = kit(m, i % 11 ? t : t + 2); if (q.hop > 0.05) { c.fillStyle = '#00000038'; c.beginPath(); c.ellipse(x, y + q.hop * r + r * 0.5, r * 0.8, r * 0.42, 0, 0, 7); c.fill(); } this.arms(x, y, r, q, col); this.player(p, x, y, r * (1 - 0.12 * this.bend[i]), col, v, p === m.owner, this.sv[i], this.sw[i]); }
+    this.officials(m, mix(a.bx, b.bx), mix(a.by, b.by), px, py, r, at); this.party(m, r, px, py);
+    this.names();
+    // 공을 잡고 있으면 등번호를 가리지 않게 발끝, 원 가장자리에 둔다
+    const gx = mix(a.bx, b.bx), gy = mix(a.by, b.by), z = mix(a.bz, b.bz), own = m.owner ? order.find((i) => m.sides[i < 11 ? 0 : 1].ps[i % 11] === m.owner) : undefined; let wx = 0, wy = 0;
+    if (own !== undefined) { const dx = gx - px(own), dy = gy - py(own), d = Math.hypot(dx, dy), need = (r * 1.12) / k; if (d < need) { const q = d > 0.15 ? [dx / d, dy / d] : [own < 11 ? 1 : -1, 0]; wx = q[0] * (need - d); wy = q[1] * (need - d); } }
+    this.foot[0] += (wx - this.foot[0]) * 0.35; this.foot[1] += (wy - this.foot[1]) * 0.35; const bx = gx + this.foot[0], by = gy + this.foot[1];
     trail.push([bx, by, z]); if (trail.length > 14) trail.shift();
     if (m.flight) for (let i = 1; i < trail.length; i++) { const [x0, y0, z0] = trail[i - 1], [x1, y1, z1] = trail[i]; if (Math.hypot(x1 - x0, y1 - y0) > 6) continue; c.strokeStyle = `rgba(255,255,255,${i / 22})`; c.lineWidth = i / 5; c.beginPath(); c.moveTo(this.X(x0), this.Y(y0 - z0 * 0.8)); c.lineTo(this.X(x1), this.Y(y1 - z1 * 0.8)); c.stroke(); }
     c.fillStyle = '#0005'; c.beginPath(); c.ellipse(this.X(bx + z * 0.25), this.Y(by) + 2, 0.5 * k, 0.28 * k, 0, 0, 7); c.fill();
     c.fillStyle = '#fff'; c.strokeStyle = '#222'; c.lineWidth = 1.2; c.beginPath(); c.arc(this.X(bx), this.Y(by - z * 0.8), Math.max(3.2, 0.5 * k) * (1 + z * 0.06), 0, 7); c.fill(); c.stroke();
+  }
+  /** 화면에 보이는 자리와 속도. 경기 계산은 0.2초마다 한 번이라 그대로 그리면 급히 서거나 방향을 틀 때 끊겨 보인다. 속도까지 이어 주는 용수철로 따라가게 한다 */
+  private sx = new Float32Array(22); private sy = new Float32Array(22); private sv = new Float32Array(22); private sw = new Float32Array(22); private eased: Match | null = null; private easedAt = 0; private easedHalf = 0; private who: number[] = [];
+  private ease(m: Match, a: Snap, b: Snap, mix: (p: number, q: number) => number, at: number) {
+    const dt = at - this.easedAt, cut = this.eased !== m || this.easedHalf !== m.half || dt < 0 || dt > 1.5, n = Math.max(1, Math.ceil(dt / 0.03)), h = dt / n, w = 10; this.eased = m; this.easedAt = at; this.easedHalf = m.half;
+    for (let i = 0; i < 22; i++) { const X = mix(a.x[i], b.x[i]), Y = mix(a.y[i], b.y[i]), vx = (b.x[i] - a.x[i]) * 5, vy = (b.y[i] - a.y[i]) * 5, id = m.sides[i < 11 ? 0 : 1].ps[i % 11].d.id, far = Math.hypot(X - this.sx[i], Y - this.sy[i]) > 9;
+      if (cut || far || this.who[i] !== id) { this.sx[i] = X; this.sy[i] = Y; this.sv[i] = Math.hypot(vx, vy) > 11 ? 0 : vx; this.sw[i] = Math.hypot(vx, vy) > 11 ? 0 : vy; this.who[i] = id; continue; }
+      const j = Math.hypot(vx, vy) > 11 ? 0 : 1; for (let q = 0; q < n; q++) { const e = (n - 1 - q) * h * j, tx = X - vx * e, ty = Y - vy * e; this.sv[i] += (w * w * (tx - this.sx[i]) + 2 * w * (vx * j - this.sv[i])) * h; this.sw[i] += (w * w * (ty - this.sy[i]) + 2 * w * (vy * j - this.sw[i])) * h; this.sx[i] += this.sv[i] * h; this.sy[i] += this.sw[i] * h; } }
+  }
+  /** 몸이 겹쳐 등번호가 가려지지 않게 보이는 자리만 살짝 벌린다. 공을 가진 선수는 그대로 둔다 */
+  private apart(m: Match, x: Float32Array, y: Float32Array, min: number) {
+    const P = m.sides.flatMap((s) => s.ps); for (let n = 0; n < 3; n++) for (let i = 0; i < 22; i++) for (let j = i + 1; j < 22; j++) { if (P[i].off || P[j].off) continue; let dx = x[j] - x[i], dy = y[j] - y[i]; const d = Math.hypot(dx, dy); if (d >= min) continue; if (d < 0.4) { const a = i * 2.4 + j, k = 1 - d / 0.4; dx += Math.cos(a) * 0.4 * k; dy += Math.sin(a) * 0.4 * k; }
+      const l = Math.hypot(dx, dy) || 1, q = (min - d) * 0.5, a = P[i] === m.owner ? 0 : P[j] === m.owner ? 1 : 0.5; x[i] -= (dx / l) * q * a; y[i] -= (dy / l) * q * a; x[j] += (dx / l) * q * (1 - a); y[j] += (dy / l) * q * (1 - a); }
+  }
+  /** 팔과 자세도 한 번에 바뀌지 않고 이어진다 */
+  private held: (Pose | null)[] = Array(22).fill(null); private bend = new Float32Array(22); private limbAt = new Float64Array(22);
+  private foot = [0, 0];
+  private limb(i: number, q: Pose): Pose {
+    const now = performance.now(), k = 1 - Math.exp(-Math.min(0.1, (now - this.limbAt[i]) / 1000) * 14); this.limbAt[i] = now; this.bend[i] += ((q.low ? 1 : 0) - this.bend[i]) * k; const o = this.held[i]; if (!q.a && !o) return q;
+    const turn = (f: number, t: number) => f + Math.atan2(Math.sin(t - f), Math.cos(t - f)) * k, a: [number, number] = q.a ? (o?.a ? [turn(o.a[0], q.a[0]), turn(o.a[1], q.a[1])] : q.a) : o!.a!, was = o ? o.len : -0.6, len = was + ((q.a ? q.len : -0.6) - was) * k, hop = (o?.hop ?? 0) + (q.hop - (o?.hop ?? 0)) * Math.min(1, k * 2.5), p: Pose = { a, len, hop, dx: q.dx, low: q.low };
+    this.held[i] = !q.a && len < -0.5 ? null : p; return p;
   }
   private disc(x: number, y: number, r: number, fill: string, ink: string, text: string, ring = '#fff') {
     const c = this.c; c.fillStyle = '#0000004d'; c.beginPath(); c.ellipse(x + r * 0.1, y + r * 0.3, r * 1.04, r * 0.98, 0, 0, 7); c.fill();
@@ -60,27 +86,35 @@ export class Pitch {
     c.save(); c.translate(w / 2, my); c.scale(Z, Z); c.translate(-cx, -cy); if (this.bg) c.drawImage(this.bg, 0, 0, w, h);
     const r = Math.max(9, 1.36 * k) * 0.8, order = [...Array(22).keys()].sort((s, t) => py(s) - py(t)), L = Math.max(1, i - 9);
     c.lineCap = 'round'; for (let n = L; n <= i; n++) { const f = q.fr[n - 1], g = n === i ? { bx, by, bz: z } : q.fr[n]; if (Math.hypot(g.bx - f.bx, g.by - f.by) > 9) continue; c.strokeStyle = n > q.goal - 6 ? '#ffd75e' : '#ffffff'; c.globalAlpha = (0.75 * (n - L + 1)) / (i - L + 1); c.lineWidth = n > q.goal - 6 ? 3 : 1.8; c.beginPath(); c.moveTo(this.X(f.bx), this.Y(f.by - f.bz * 0.8)); c.lineTo(this.X(g.bx), this.Y(g.by - g.bz * 0.8)); c.stroke(); } c.globalAlpha = 1;
-    for (const j of order) { const p = q.ps[j]; if (p.off) continue; const t = j < 11 ? 0 : 1, star = p.d.id === q.p, x = this.X(px(j)), y = this.Y(py(j)); if (star) { c.strokeStyle = '#ffd75e'; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, r + 3.5, 0, 7); c.stroke(); } this.player({ ...p, x: px(j), vx: (b.x[j] - a.x[j]) * 5, vy: (b.y[j] - a.y[j]) * 5, hurt: 0, cards: 0 } as P, x, y, r, kit(m, j % 11 ? t : t + 2), { ...v, selected: null, names: false }, star || p.d.id === q.a || p === q.own[i]); }
+    for (const j of order) { const p = q.ps[j]; if (p.off) continue; const t = j < 11 ? 0 : 1, star = p.d.id === q.p, x = this.X(px(j)), y = this.Y(py(j)); if (star) { c.strokeStyle = '#ffd75e'; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, r + 3.5, 0, 7); c.stroke(); } this.player({ ...p, x: px(j), vx: (b.x[j] - a.x[j]) * 5, vy: (b.y[j] - a.y[j]) * 5, hurt: 0, cards: 0 } as P, x, y, r, kit(m, j % 11 ? t : t + 2), { ...v, selected: null, names: false }, star || p.d.id === q.a || p === q.own[i]); } this.names();
     c.fillStyle = '#0005'; c.beginPath(); c.ellipse(this.X(bx + z * 0.25), this.Y(by) + 2, 0.5 * k, 0.28 * k, 0, 0, 7); c.fill(); c.fillStyle = '#fff'; c.strokeStyle = '#222'; c.lineWidth = 1.2; c.beginPath(); c.arc(this.X(bx), this.Y(by - z * 0.8), Math.max(3, 0.45 * k) * (1 + z * 0.06), 0, 7); c.fill(); c.stroke(); c.restore();
   }
-  private player(p: P, x: number, y: number, r: number, col: readonly string[], v: View, ball: boolean) {
+  private player(p: P, x: number, y: number, r: number, col: readonly string[], v: View, ball: boolean, vx = p.vx, vy = p.vy) {
     const c = this.c, sel = v.selected === p.d.id; if (sel) { c.strokeStyle = '#ffd75e'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r + 5, 0, 7); c.stroke(); }
     // 달리는 쪽을 가리키는 촉
-    const sp = Math.hypot(p.vx, p.vy); if (sp > 0.7) { const q = Math.atan2(p.vy, p.vx), at = (a: number, d: number) => [x + Math.cos(q + a) * d, y + Math.sin(q + a) * d] as const; c.fillStyle = '#fff'; c.beginPath(); c.moveTo(...at(0, r * 1.42)); c.lineTo(...at(0.36, r * 1.04)); c.lineTo(...at(-0.36, r * 1.04)); c.closePath(); c.fill(); }
+    const sp = Math.hypot(vx, vy); if (sp > 0.7) { const q = Math.atan2(vy, vx), len = 1.04 + 0.38 * Math.min(1, (sp - 0.7) / 1.2), at = (a: number, d: number) => [x + Math.cos(q + a) * d, y + Math.sin(q + a) * d] as const; c.fillStyle = '#fff'; c.beginPath(); c.moveTo(...at(0, r * len)); c.lineTo(...at(0.36, r * 1.04)); c.lineTo(...at(-0.36, r * 1.04)); c.closePath(); c.fill(); }
     this.disc(x, y, r, col[0], col[1], String(p.d.no || ''));
-    if (ball || sel || v.names) { const n = shortName(p.d); c.font = `700 ${Math.max(11, r * 0.95)}px "IBM Plex Sans KR","Malgun Gothic",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'top'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#0d1420d9'; c.fillStyle = '#fff'; c.strokeText(n, x, y + r + 5); c.fillText(n, x, y + r + 5); }
+    if (ball || sel || v.names) this.tags.push([shortName(p.d), x, y + r + 5, Math.max(11, r * 0.95)]);
     if (p.hurt) { c.fillStyle = '#fff'; c.fillRect(x - r - 5, y - r - 2, 11, 11); c.fillStyle = '#d0312d'; c.fillRect(x - r - 1, y - r - 1, 3, 9); c.fillRect(x - r - 4, y - r + 2, 9, 3); }
     if (p.cards) { c.fillStyle = '#ffd21f'; c.fillRect(x + r * 0.62, y - r - 2, 6, 9); }
   }
+  /** 이름표는 선수를 다 그린 뒤 맨 위에 얹어 다른 선수에게 가리지 않게 한다 */
+  private tags: [string, number, number, number][] = [];
+  private names() {
+    const c = this.c; c.textAlign = 'center'; c.textBaseline = 'top'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#0d1420d9'; c.fillStyle = '#fff';
+    for (const [n, x, y, z] of this.tags) { c.font = `700 ${z}px "IBM Plex Sans KR","Malgun Gothic",sans-serif`; c.strokeText(n, x, y); c.fillText(n, x, y); } this.tags = [];
+  }
   /** 심판과 부심, 벤치의 두 감독. 보기용이라 경기 계산에는 끼지 않는다 */
-  private officials(m: Match, bx: number, by: number, px: (i: number) => number, r: number, at: number) {
+  private officials(m: Match, bx: number, by: number, px: (i: number) => number, py: (i: number) => number, r: number, at: number) {
     const f = this.ref, gap = at - this.lastT, dt = Math.min(6, Math.max(0, gap)), n = Math.max(1, Math.ceil(dt / 0.08)), h = dt / n; this.lastT = at;
     // 목표 쪽으로 속도를 조금씩 바꾼다. 갑자기 서거나 튀지 않는다
     const pull = (v: number, x: number, to: number, top: number) => v + (Math.max(-top, Math.min(top, (to - x) * 0.85)) - v) * Math.min(1, h * 2.4), side = (d: number) => d / Math.sqrt(1 + d * d);
     // 화면을 직접 보러 가는 판정이면 옆줄 모니터로, 선수들이 따지면 그 자리에 선다
     const look = !!m.review && (m.review.what !== 'goal' || m.review.why === 'foul') && !!m.dead && m.dead.gone > 1.2 && m.dead.wait > 2.4, fuss = m.fuss && m.dead && !m.review && (m.tickN - m.fuss.at) * 0.2 < 4 ? m.fuss : null, fin = this.ex.at(0);
     const tx = fin ? W / 2 : look ? W / 2 : fuss ? fuss.x : Math.max(12, Math.min(W - 12, bx - 9 * side((bx - W / 2) / 9 - 0.9))), ty = fin ? H / 2 - 18 : look ? H - 1.4 : fuss ? fuss.y : Math.max(9, Math.min(H - 9, by * 0.7 + H * 0.15 - 5 * side((by - H / 2) / 6 - 0.9)));
-    const xs = (t: number) => m.sides[t].ps.map((p, i) => (p.off ? NaN : px(t * 11 + i))).filter((v) => v === v).sort((a, b) => a - b); const L = xs(0)[1] ?? 0, R = xs(1).at(-2) ?? W; const t0 = Math.min(W / 2, L, bx), t1 = Math.max(W / 2, R, bx); for (let i = 0; i < n; i++) { f.vx = pull(f.vx, f.x, tx, look ? 8 : 6.5); f.vy = pull(f.vy, f.y, ty, look ? 8 : 6.5); f.v0 = pull(f.v0, f.l0, t0, 7.5); f.v1 = pull(f.v1, f.l1, t1, 7.5); f.x += f.vx * h; f.y += f.vy * h; f.l0 += f.v0 * h; f.l1 += f.v1 * h; }
+    // 선수와 겹치지 않게 비켜 선다
+    let ox = 0, oy = 0; const room = (r / this.k) * 2.6; m.sides.forEach((s, t) => s.ps.forEach((p, i) => { if (p.off) return; const dx = f.x - px(t * 11 + i), dy = f.y - py(t * 11 + i), d = Math.hypot(dx, dy); if (d < room) { const q = ((room - d) / room) * 9; ox += d > 0.05 ? (dx / d) * q : q; oy += d > 0.05 ? (dy / d) * q : 0; } }));
+    const xs = (t: number) => m.sides[t].ps.map((p, i) => (p.off ? NaN : px(t * 11 + i))).filter((v) => v === v).sort((a, b) => a - b); const L = xs(0)[1] ?? 0, R = xs(1).at(-2) ?? W; const t0 = Math.min(W / 2, L, bx), t1 = Math.max(W / 2, R, bx); for (let i = 0; i < n; i++) { f.vx = pull(f.vx, f.x, tx, look ? 8 : 6.5); f.vy = pull(f.vy, f.y, ty, look ? 8 : 6.5); f.v0 = pull(f.v0, f.l0, t0, 7.5); f.v1 = pull(f.v1, f.l1, t1, 7.5); f.x += (f.vx + ox) * h; f.y += (f.vy + oy) * h; f.l0 += f.v0 * h; f.l1 += f.v1 * h; }
     const yl = '#ffe326', k = this.k; this.disc(this.X(f.x), this.Y(f.y), r * 0.78, yl, '#111', '', '#111'); this.disc(this.X(f.l1), this.Y(-1.5), r * 0.7, yl, '#111', '', '#111'); this.disc(this.X(f.l0), this.Y(H + 1.5), r * 0.7, yl, '#111', '', '#111');
     const c = this.c; c.strokeStyle = '#111'; c.lineWidth = 2; for (const [x, y, s] of [[f.l1, -1.5, 1], [f.l0, H + 1.5, 1], [f.x, f.y, 0]] as const) { const X = this.X(x), Y = this.Y(y), q = r * 0.34; c.beginPath(); if (s) { c.moveTo(X - q * 0.5, Y + q); c.lineTo(X - q * 0.5, Y - q); c.lineTo(X + q, Y - q * 0.4); c.lineTo(X - q * 0.5, Y); } else { c.arc(X - q * 0.1, Y + q * 0.1, q * 0.6, 0, 7); c.moveTo(X, Y - q * 0.4); c.lineTo(X + q, Y - q * 0.8); } c.stroke(); }
     if (m.review || this.ex.sign > 0) this.tv(this.X(f.x), this.Y(f.y), r, !!m.review, look);
@@ -131,7 +165,7 @@ export class Pitch {
   }
   /** 한 사람: 어깨는 경기장 쪽을 보고 앉고, 머리는 그 위에 얹는다. side는 양옆 관중석 */
   private fan(c: CanvasRenderingContext2D, x: number, y: number, side: boolean, shirt: string, head: string) {
-    c.fillStyle = shirt; c.beginPath(); c.ellipse(x, y, side ? 2.8 : 3.8, side ? 3.8 : 2.8, 0, 0, 7); c.fill(); c.fillStyle = head; c.beginPath(); c.arc(x, y, 1.7, 0, 7); c.fill();
+    c.fillStyle = shirt; c.beginPath(); c.ellipse(x, y, side ? 2.9 : 3.7, side ? 3.7 : 2.9, 0, 0, 7); c.fill(); c.fillStyle = head; c.beginPath(); c.arc(x, y, 1.75, 0, 7); c.fill();
   }
   /** 관중의 반응: 골이 나면 넣은 팀 팬들이 뛰고, 그 팀이 골문 앞까지 가면 술렁인다 */
   private stir(m: Match, cols: string[]) {
@@ -141,20 +175,20 @@ export class Pitch {
       const gone = this.heat[t] > 0.5 ? 0 : lose >= 3 && m.t > 4200 ? Math.min(0.34, (m.t - 4200) / 3000) : lose === 2 && m.t > 5000 ? Math.min(0.18, (m.t - 5000) / 2200) : 0; if (gone > 0.01) { c.fillStyle = '#121a2a'; c.beginPath(); for (const q of this.fans[t]) if (q[4] > 1 - gone) c.rect(q[0] - 4.2, q[1] - 4.2, 8.4, 8.4); c.fill(); } this.heat[t] += (want - this.heat[t]) * (want > this.heat[t] ? 0.09 : 0.03); const v = this.heat[t]; if (v < 0.02) continue;
       // 옷과 머리를 색마다 한 번에 칠한다. 앉아 있던 모습은 먼저 지운다
       const up = this.fans[t].filter((q) => q[4] <= 0.25 + v && q[4] <= 1 - gone).map(([x, y, dx, dy, q]) => { const d = calm ? 0 : Math.abs(Math.sin(now / (150 + q * 70) + q * 40)) * 3.6 * v; return [x - dx * d, y - dy * d, dx !== 0, x, y] as const; }), z = 1 + 0.12 * v, put = (col: string, f: (q: (typeof up)[number]) => void) => { c.fillStyle = col; c.beginPath(); up.forEach(f); c.fill(); };
-      put('#121a2a', ([, , side, x, y]) => c.rect(x - (side ? 3.2 : 4.2), y - (side ? 4.2 : 3.2), side ? 6.4 : 8.4, side ? 8.4 : 6.4)); put(blend(cols[t], 0.46 + 0.4 * v), ([x, y, side]) => { c.moveTo(x, y); c.ellipse(x, y, (side ? 2.8 : 3.8) * z, (side ? 3.8 : 2.8) * z, 0, 0, 7); }); put(blend('#d9b08c', 0.42 + 0.4 * v), ([x, y]) => { c.moveTo(x, y); c.arc(x, y, 1.7 * z, 0, 7); }); }
+      put('#121a2a', ([, , side, x, y]) => c.rect(x - (side ? 3.2 : 4.2), y - (side ? 4.2 : 3.2), side ? 6.4 : 8.4, side ? 8.4 : 6.4)); put(blend(cols[t], 0.46 + 0.4 * v), ([x, y, side]) => { c.moveTo(x, y); c.ellipse(x, y, (side ? 2.9 : 3.7) * z, (side ? 3.7 : 2.9) * z, 0, 0, 7); }); put(blend('#d9b08c', 0.42 + 0.4 * v), ([x, y]) => { c.moveTo(x, y); c.arc(x, y, 1.7 * z, 0, 7); }); }
   }
   /** 관중석, 잔디, 선. 크기가 바뀔 때만 한 번 그려 둔다 */
   private stadium(w: number, h: number, dpr: number, cols: string[]) {
     const b = (this.bg = document.createElement('canvas')); b.width = Math.round(w * dpr); b.height = Math.round(h * dpr); const c = b.getContext('2d')!, k = this.k; c.setTransform(dpr, 0, 0, dpr, 0, 0); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
     // 관중석은 어둡고 차분하게: 경기장 불빛이 닿는 앞줄이 밝고 뒤로 갈수록 어둡다. 줄은 경기장과 나란하고, 통로와 층이 나뉜다
     const x0 = this.X(-4), y0 = this.Y(-2.8), x1 = this.X(W + 4), y1 = this.Y(H + 2.8), foot = h - this.bottom + 6, wear = ['#d8d5cd', '#59647c', '#3b465e', '#8a6f5c', '#2c364b'], skin = ['#d9b08c', '#b98a68', '#7d5a45', '#e0c0a4']; this.fans = [[], []];
-    c.fillStyle = '#0d1320'; c.fillRect(0, 0, w, h); const ROW = 10, GAP = 8.4, TIER = 13, base = [14, 20, 32];
+    c.fillStyle = '#0d1320'; c.fillRect(0, 0, w, h); const ROW = 8.2, GAP = 9.2, TIER = 15, base = [14, 20, 32];
     for (const [side, dir] of [[1, -1], [1, 1], [0, -1], [0, 1]]) for (let r = 0; r < 60; r++) {
       const d = 22 + r * ROW + Math.floor(r / TIER) * 12, fix = side ? (dir < 0 ? x0 - d : x1 + d) : dir < 0 ? y0 - d : y1 + d; if (fix < -4 || fix > (side ? w : foot) + 4) break; const lit = [1, 0.74, 0.56, 0.46][Math.min(3, Math.floor(r / TIER))], from = side ? y0 - d : x0 - d, to = side ? y1 + d : x1 + d;
-      c.fillStyle = r % TIER === TIER - 1 ? '#1a2336' : '#121a2a'; if (side) c.fillRect(fix - 4.4, Math.max(0, from), 8.8, Math.min(foot, to) - Math.max(0, from)); else c.fillRect(Math.max(0, from), fix - 4.4, Math.min(w, to) - Math.max(0, from), 8.8);
+      c.fillStyle = r % TIER === TIER - 1 ? '#1a2336' : '#121a2a'; if (side) c.fillRect(fix - 4.1, Math.max(0, from), 8.2, Math.min(foot, to) - Math.max(0, from)); else c.fillRect(Math.max(0, from), fix - 4.1, Math.min(w, to) - Math.max(0, from), 8.2);
       const mid = side ? (y0 + y1) / 2 : (x0 + x1) / 2, off = r % 2 ? GAP / 2 : 0; for (let a = mid - Math.floor((mid - from) / GAP) * GAP + off; a < to; a += GAP) {
-        const x = side ? fix : a, y = side ? a : fix; if (x < -4 || x > w + 4 || y < -4 || y > foot) continue; const block = Math.abs(Math.round((a - mid) / GAP)) % 20; if (block === 10) continue; const away = side && dir < 0 && a < y0 + (y1 - y0) * 0.3; if (side && dir < 0 && Math.abs(a - (y0 + (y1 - y0) * 0.3)) < 9) continue;
-        const q = rnd(), jx = (rnd() - 0.5) * 1.8, jy = (rnd() - 0.5) * 1.8; if (q > 0.93) continue; const team = away ? 1 : 0, own = q < (away ? 0.78 : 0.5), shirt = own ? cols[team] : wear[Math.floor(rnd() * wear.length)], head = skin[Math.floor(rnd() * skin.length)]; this.fan(c, x + jx, y + jy, !!side, mixTo(shirt, base, (own ? 0.5 : 0.36) * lit), mixTo(head, base, 0.44 * lit)); if (own || away) this.fans[team].push([x + jx, y + jy, side ? -dir : 0, side ? 0 : -dir, rnd()]);
+        const x = side ? fix : a, y = side ? a : fix; if (x < -4 || x > w + 4 || y < -4 || y > foot) continue; const block = Math.abs(Math.round((a - mid) / GAP)) % 26; if (block === 13) continue; const away = side && dir < 0 && a < y0 + (y1 - y0) * 0.3; if (side && dir < 0 && Math.abs(a - (y0 + (y1 - y0) * 0.3)) < 9) continue;
+        const q = rnd(), jx = (rnd() - 0.5) * 2.4, jy = (rnd() - 0.5) * 2.4; if (q > 0.95) continue; const team = away ? 1 : 0, own = q < (away ? 0.78 : 0.5), shirt = own ? cols[team] : wear[Math.floor(rnd() * wear.length)], head = skin[Math.floor(rnd() * skin.length)]; this.fan(c, x + jx, y + jy, !!side, mixTo(shirt, base, (own ? 0.5 : 0.36) * lit), mixTo(head, base, 0.44 * lit)); if (own || away) this.fans[team].push([x + jx, y + jy, side ? -dir : 0, side ? 0 : -dir, rnd()]);
       }
     }
     // 광고판과 잔디 둘레

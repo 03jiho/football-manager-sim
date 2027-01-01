@@ -129,3 +129,8 @@ test('대답 없이 조용해진 쪽은 나간 것으로 보고 멈추고, 같�
   say(2, { k: 'join', token: 'zz', name: '나' }); expect(last(2).you).toBe(1); expect(last(2).plans).toBeTruthy(); wait(5000); expect(f()).toBeGreaterThan(at); say(3, { k: 'join', token: 'yy', name: '다' }); expect(got[3].some((m) => m.k === 'err')).toBe(true);
   got[3].length = done[3] = 0; say(3, { k: 'join', token: 'xx', name: '나' }); expect(last(3).you).toBe(1); expect(got[2].some((m) => m.k === 'err')).toBe(true); expect(dropped).toEqual([1, 2]); wait(3000); expect(last(0).seats[1]!.on).toBe(true);
 });
+test('쉬는 시간이 열리기 직전에 둘 다 준비를 눌러도 후반이 바로 시작한다', async () => {
+  const { HALF_MIN } = await import('../src/net/room.ts'), run = (both: boolean) => { const p = pair(); kick(p); p.say(0, { k: 'ready', on: true }); p.say(1, { k: 'ready', on: true }); while (p.c[0].to < HALF_MIN + 50) p.wait(2000); p.say(0, { k: 'ready', on: true }); if (both) p.say(1, { k: 'ready', on: true }); p.say(0, { k: 'half' }); p.say(1, { k: 'half' }); const at = p.c[0].to; p.wait(3000); return [p, at] as const; };
+  const [p, at] = run(true); expect(p.c[0].to).toBeGreaterThan(at + 50); expect(p.c[0].st!.seats.every((s) => !s!.ready)).toBe(true);
+  const [q, a2] = run(false); expect(q.c[0].to - a2).toBeLessThan(10); q.say(1, { k: 'ready', on: true }); q.wait(3000); expect(q.c[0].to).toBeGreaterThan(a2 + 50);
+});

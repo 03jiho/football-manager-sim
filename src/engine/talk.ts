@@ -72,7 +72,7 @@ function voice(p: P, f: Feel, tone: Tone, r: number, r2: number): string {
   const own: string[] = [];
   const yes = f === 'blaze' || f === 'up';
   if (p.goals && yes) own.push('한 골 더 넣고 오겠습니다.', '오늘 발끝이 좋아요. 공 좀 주세요.'); if (p.hurt && f !== 'upset') own.push('다리요? 괜찮아요. 더 뛸 수 있어요.', '(다리를 주무르며) 할 수 있습니다.');
-  if (p.cards && (f === 'focus' || f === 'worry')) own.push('경고 있으니까 태클은 조심할게요.'); if (p.energy < 58 && (f === 'flat' || f === 'worry')) own.push('(숨을 몰아쉰다)', '다리가 좀 무겁네요.');
+  if (p.cards && (f === 'focus' || f === 'worry')) own.push('경고 있으니까 태클은 조심할게요.'); if (p.energy < 63 && (f === 'flat' || f === 'worry')) own.push('(숨을 몰아쉰다)', '다리가 좀 무겁네요.');
   if (tone === 'anger' && f === 'focus') own.push('맞는 말씀입니다. 달라지겠습니다.'); if (tone === 'anger' && f === 'upset' && p.rating > 6.9) own.push('전 제 몫 했습니다.'); if (tone === 'praise' && f === 'flat' && p.rating < 6.6) own.push('전 별로였는데요...');
   if (tone === 'demand' && f === 'blaze') own.push('더 보여드리겠습니다.'); if (tone === 'trust' && yes) own.push('믿어 주셔서 감사합니다.', '실망시키지 않겠습니다.'); if (tone === 'praise' && yes) own.push('감사합니다. 더 해볼게요.');
   return own.length && r2 < 0.65 ? pick(own, r) : pick(SAY[f], r);
@@ -89,7 +89,7 @@ export function lineOf(m: Match, team: 0 | 1, when: When, tone: Tone, v: number)
 }
 /** 이 선수가 그 말투를 얼마나 좋아하는지 (추정 성향, 오늘 경기력, 체력) */
 function lean(p: P, tone: Tone): number {
-  const q = per(p), tired = p.energy < 58;
+  const q = per(p), tired = p.energy < 63;
   return tone === 'praise' ? q.form * 0.4 : tone === 'anger' ? q.prof * 0.35 + q.nerve * 0.15 - Math.max(0, q.form) * 0.5 : tone === 'demand' ? q.amb * 0.35 - (tired ? 0.2 : 0) : tone === 'fire' ? q.nerve * 0.25 + q.amb * 0.1 - (tired ? 0.25 : 0) : tone === 'calm' ? q.even * 0.2 + (tired ? 0.1 : 0) : -q.nerve * 0.15 - q.form * 0.12;
 }
 /** 하프타임에 그 말을 권하는 까닭. 앞서는지 뒤지는지에 따라 다르게 말한다 */
@@ -113,7 +113,7 @@ export function advise(m: Match, team: 0 | 1, when: When): { tone: Tone; seen: s
   }
   seen.push(a.xg > b.xg + 0.3 ? `슛은 ${a.shots} 대 ${b.shots}이고, 기회는 우리가 더 좋았습니다.` : b.xg > a.xg + 0.3 ? `슛은 ${a.shots} 대 ${b.shots}이고, 위험한 장면은 상대가 더 많았습니다.` : `슛은 ${a.shots} 대 ${b.shots}이고, 기회의 질은 비슷했습니다.`);
   const goals = by((p) => p.rating); if (goals[0].rating > 7.1) seen.push(`${when === 'half' ? '지금까지' : '오늘'} 가장 좋았던 선수는 ${nm(goals.slice(0, 1))}입니다.`); const low = goals.at(-1)!; if (low.rating < 6.25) seen.push(`${nm([low])}이 힘들어하고 있습니다.`.replace(/(.)이 힘/, (_x, c: string) => `${c}${(c.charCodeAt(0) - 0xac00) % 28 ? '이' : '가'} 힘`));
-  if (when === 'half') { const out = by((p) => -p.energy).filter((p) => p.energy < 66 && p !== S.ps[0]).slice(0, 3), card = ps.filter((p) => p.cards), hurt = ps.filter((p) => p.hurt); if (hurt.length) seen.push(`부상: ${nm(hurt)}.`); if (card.length) seen.push(`경고가 있는 선수: ${nm(card.slice(0, 3))}.`); if (out.length) seen.push(`체력이 떨어진 선수: ${nm(out)}.`); }
+  if (when === 'half') { const out = by((p) => -p.energy).filter((p) => p.energy < 72 && p !== S.ps[0]).slice(0, 3), card = ps.filter((p) => p.cards), hurt = ps.filter((p) => p.hurt); if (hurt.length) seen.push(`부상: ${nm(hurt)}.`); if (card.length) seen.push(`경고가 있는 선수: ${nm(card.slice(0, 3))}.`); if (out.length) seen.push(`체력이 떨어진 선수: ${nm(out)}.`); }
   return { tone, seen: seen.slice(0, 4), why: when === 'half' ? WHY[tone][a.goals > b.goals ? 0 : a.goals === b.goals ? 1 : 2] : { praise: '오늘은 칭찬해 주시죠.', calm: '오늘은 긴말 없이 차분하게 마무리하시죠.', fire: '이 분위기를 다음 경기에도 이어 가자고 말해 주시죠.', demand: '여기서 만족하지 말자고 말해 주시죠.', anger: '오늘 잘못된 점은 분명히 말씀하셔야 합니다.', trust: '그래도 믿는다고 말해 주시죠.' }[tone] };
 }
 export function makeTalk(m: Match, team: 0 | 1, when: When, tone: Tone, v: number): Talk {
