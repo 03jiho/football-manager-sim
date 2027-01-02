@@ -49,7 +49,9 @@ function crew(ids: readonly string[], q?: State | null): { teams: [TeamData, Tea
 }
 /** 원래 포지션을 짧게 */
 const CODE: Record<string, Role> = { Goalkeeper: 'GK', 'Right-Back': 'RB', 'Centre-Back': 'CB', 'Left-Back': 'LB', 'Defensive Midfield': 'DM', 'Central Midfield': 'CM', 'Right Midfield': 'RW', 'Attacking Midfield': 'AM', 'Left Midfield': 'LW', 'Right Winger': 'RW', 'Left Winger': 'LW', 'Second Striker': 'ST', 'Centre-Forward': 'ST' };
-const crest = (id: string, n = 34) => `<img class="crest${!PUBLIC && id === 'tot' ? ' wh' : ''}" src="${PUBLIC ? badge(id) : `https://tmssl.akamaized.net/images/wappen/head/${clubOf(id).tm}.png`}" alt="" referrerpolicy="no-referrer" style="height:${n}px">`;
+/** 문장마다 원본의 여백과 모양이 달라 같은 높이로 두면 둥근 것이 작아 보인다. 칠해진 넓이와 바깥 크기를 재서 비슷해 보이게 맞춘 배율 */
+const FIT: Record<string, number> = { ars: 1.05, liv: 1.18, bre: 1.19, bha: 1.19, che: 1.22, cry: 1.07, eve: 1.19, ips: 1.02, lee: 1.04, mci: 1.19, mun: 1.21, new: 1.21, nfo: 1.05, sun: 1.23, tot: 1.15 };
+const crest = (id: string, n = 34) => `<img class="crest${!PUBLIC && id === 'tot' ? ' wh' : ''}" src="${PUBLIC ? badge(id) : `https://tmssl.akamaized.net/images/wappen/head/${clubOf(id).tm}.png`}" alt="" referrerpolicy="no-referrer" style="height:${n}px;scale:${PUBLIC ? 1 : FIT[id] ?? 1}">`;
 const MENT = ['아주 수비적', '수비적', '균형', '공격적', '아주 공격적'], MDESC = ['박스 앞을 걸어 잠그고 멀리 걷어냅니다.', '뒷공간을 비우지 않고 안정적으로 갑니다.', '공격과 수비의 균형을 맞춥니다.', '더 많은 선수가 공격에 가담합니다.', '뒷공간을 감수하고 총공세로 나섭니다.'];
 /** 경기 중 '지시' 메뉴에서 한 단계씩 바꾸는 것 */
 const STEPS: [string, string, string[]][] = [['out.line', '수비 라인', ['아주 낮게', '낮게', '보통', '높게', '아주 높게']], ['out.pressLine', '압박 시작', ['자기 진영', '낮은 곳', '중원', '높은 곳', '상대 박스']], ['out.intensity', '압박 강도', ['자리 지킴', '약하게', '보통', '강하게', '전력']], ['in.tempo', '템포', ['느리게', '차분히', '보통', '빠르게', '숨가쁘게']], ['in.direct', '패스 길이', ['아주 짧게', '짧게', '보통', '길게', '직선적']], ['in.width', '공격 폭', ['좁게', '약간 좁게', '보통', '넓게', '최대한']], ['in.runs', '침투', ['거의 안 함', '적게', '보통', '자주', '계속']]];
