@@ -7,7 +7,7 @@ import { CLUBS } from '../engine/clubs.ts';
 import type { Tactic } from '../engine/tactics.ts';
 import type { One, Tone } from '../engine/talk.ts';
 import type { Mode } from '../engine/scout.ts';
-export type Cmd = { k: 'tac'; tac: Tactic; note?: string } | { k: 'swap'; a: number; b: number } | { k: 'sub'; o: number; i: number } | { k: 'talk'; tone: Tone; v: number } | { k: 'one'; id: number; kind: One };
+export type Cmd = { k: 'tac'; tac: Tactic; note?: string } | { k: 'swap'; a: number; b: number } | { k: 'sub'; o: number; /** 0이면 기다리던 교체를 거둔다 */ i: number } | { k: 'talk'; tone: Tone; v: number } | { k: 'one'; id: number; kind: One };
 /** 준비 화면에서 정한 선발 11명(자리 순서)과 전술. 둘 다 준비하기 전에는 상대에게 보내지 않는다 */
 export interface Plan { xi: number[]; tac: Tactic }
 export interface Frame { to: number; c: [0 | 1, Cmd][] }

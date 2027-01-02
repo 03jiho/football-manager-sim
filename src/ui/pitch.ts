@@ -29,15 +29,15 @@ export class Pitch {
     const key = [w, h, dpr, this.top, this.bottom, m.sides[0].data.id, m.sides[1].data.id].join(); if (this.bgKey !== key) { this.bgKey = key; this.stadium(w, h, dpr, [cheer(kit(m, 0)[0]), cheer(kit(m, 1)[0])]); }
     c.save(); this.shoot(m, w, h); c.drawImage(this.bg!, 0, 0, w, h); this.stir(m, [cheer(kit(m, 0)[0]), cheer(kit(m, 1)[0])]);
     const mix = (p: number, q: number) => p + (q - p) * u;
-    this.ease(m, a, b, mix, at); const x0 = (i: number) => this.sx[i], y0 = (i: number) => this.sy[i], ex = this.ex, ids = m.sides.flatMap((s) => s.ps.map((p) => p.d.id)); ex.step(m, x0, y0, Math.max(0, at - this.lastAt)); this.lastAt = at;
-    const r = Math.max(9, 1.36 * k), fx = new Float32Array(22), fy = new Float32Array(22); for (let i = 0; i < 22; i++) { const e = ex.at(i), s = ex.shift(i, ids[i]); fx[i] = e ? e[0] : x0(i) + s[0]; fy[i] = e ? e[1] : y0(i) + s[1]; } this.apart(m, fx, fy, partying(m) || m.over ? Math.min(4, (1.5 * r) / k) : 2.3);
+    this.ease(m, a, b, mix, at); const x0 = (i: number) => this.sx[i], y0 = (i: number) => this.sy[i], ex = this.ex; const went = at - this.lastAt; ex.step(m, x0, y0, Math.max(0, went)); this.lastAt = at;
+    const r = Math.max(9, 1.36 * k), fx = new Float32Array(22), fy = new Float32Array(22); for (let i = 0; i < 22; i++) { const e = ex.at(i); fx[i] = e ? e[0] : x0(i); fy[i] = e ? e[1] : y0(i); } this.apart(m, fx, fy, partying(m) || m.over ? Math.min(4, (1.5 * r) / k) : 2.3, went);
     const px = (i: number) => fx[i], py = (i: number) => fy[i];
     if (v.shape) for (const t of [0, 1]) this.block(m, t, px, py);
     // 전술을 바꾼 직후: 선수들이 가는 곳을 보여준다
     if (v.aim > 0) { c.globalAlpha = Math.min(1, v.aim); c.strokeStyle = '#ffe08a'; c.lineWidth = 2; c.setLineDash([5, 4]); m.sides[v.me].ps.forEach((p, i) => { if (!i || p.off) return; const j = v.me * 11 + i; if (Math.hypot(p.tx - px(j), p.ty - py(j)) < 1.5) return; c.beginPath(); c.moveTo(this.X(px(j)), this.Y(py(j))); c.lineTo(this.X(p.tx), this.Y(p.ty)); c.stroke(); c.beginPath(); c.arc(this.X(p.tx), this.Y(p.ty), 1.5 * k, 0, 7); c.stroke(); }); c.setLineDash([]); c.globalAlpha = 1; }
     const has = (i: number) => (m.sides[i < 11 ? 0 : 1].ps[i % 11] === m.owner ? 1 : 0), order = [...Array(22).keys()].sort((i, j) => has(i) - has(j) || py(i) - py(j));
     this.scuffs(m, px, py, r); this.walk(m, r);
-    for (const i of order) { const t = i < 11 ? 0 : 1, p = m.sides[t].ps[i % 11]; if (p.off) continue; const q = this.limb(i, ex.pose(m, i, p)), x = this.X(px(i)) + q.dx * r, y = this.Y(py(i)) - q.hop * r, col = kit(m, i % 11 ? t : t + 2); if (q.hop > 0.05) { c.fillStyle = '#00000038'; c.beginPath(); c.ellipse(x, y + q.hop * r + r * 0.5, r * 0.8, r * 0.42, 0, 0, 7); c.fill(); } this.arms(x, y, r, q, col); this.player(p, x, y, r * (1 - 0.12 * this.bend[i]), col, v, p === m.owner, this.sv[i], this.sw[i]); }
+    for (const i of order) { const t = i < 11 ? 0 : 1, p = m.sides[t].ps[i % 11]; if (p.off) continue; const q = this.limb(i, ex.pose(m, i, p)), x = this.X(px(i)) + q.dx * r, y = this.Y(py(i)) - q.hop * r, col = kit(m, i % 11 ? t : t + 2); if (q.hop > 0.05) { c.fillStyle = '#00000038'; c.beginPath(); c.ellipse(x, y + q.hop * r + r * 0.5, r * 0.8, r * 0.42, 0, 0, 7); c.fill(); } this.arms(x, y, r, q, col); if (m.lying(p)) this.legs(x, y, r, col); const kk = ex.kick?.id === p.d.id ? ex.kick : null; if (kk) this.leg(x, y, r, kk.a, Math.sin(Math.min(1, (0.42 - kk.left) / 0.3) * Math.PI), col); this.player(p, x, y, r * (1 - 0.12 * this.bend[i]), col, v, p === m.owner, this.sv[i], this.sw[i]); }
     this.officials(m, mix(a.bx, b.bx), mix(a.by, b.by), px, py, r, at); this.party(m, r, px, py);
     this.names();
     // 공을 잡고 있으면 등번호를 가리지 않게 발끝, 원 가장자리에 둔다
@@ -61,12 +61,17 @@ export class Pitch {
   private sx = new Float32Array(22); private sy = new Float32Array(22); private sv = new Float32Array(22); private sw = new Float32Array(22); private eased: Match | null = null; private easedAt = 0; private easedHalf = 0; private who: number[] = [];
   private ease(m: Match, a: Snap, b: Snap, mix: (p: number, q: number) => number, at: number) {
     const dt = at - this.easedAt, cut = this.eased !== m || this.easedHalf !== m.half || dt < 0 || dt > 1.5, n = Math.max(1, Math.ceil(dt / 0.03)), h = dt / n, w = 10; this.eased = m; this.easedAt = at; this.easedHalf = m.half;
-    for (let i = 0; i < 22; i++) { const X = mix(a.x[i], b.x[i]), Y = mix(a.y[i], b.y[i]), vx = (b.x[i] - a.x[i]) * 5, vy = (b.y[i] - a.y[i]) * 5, id = m.sides[i < 11 ? 0 : 1].ps[i % 11].d.id, far = Math.hypot(X - this.sx[i], Y - this.sy[i]) > 9;
+    for (let i = 0; i < 22; i++) { const hop = Math.abs(b.x[i] - a.x[i]) + Math.abs(b.y[i] - a.y[i]) > 5, X = hop ? b.x[i] : mix(a.x[i], b.x[i]), Y = hop ? b.y[i] : mix(a.y[i], b.y[i]), vx = (b.x[i] - a.x[i]) * 5, vy = (b.y[i] - a.y[i]) * 5, id = m.sides[i < 11 ? 0 : 1].ps[i % 11].d.id, far = Math.hypot(X - this.sx[i], Y - this.sy[i]) > 9;
       if (cut || far || this.who[i] !== id) { this.sx[i] = X; this.sy[i] = Y; this.sv[i] = Math.hypot(vx, vy) > 11 ? 0 : vx; this.sw[i] = Math.hypot(vx, vy) > 11 ? 0 : vy; this.who[i] = id; continue; }
       const j = Math.hypot(vx, vy) > 11 ? 0 : 1; for (let q = 0; q < n; q++) { const e = (n - 1 - q) * h * j, tx = X - vx * e, ty = Y - vy * e; this.sv[i] += (w * w * (tx - this.sx[i]) + 2 * w * (vx * j - this.sv[i])) * h; this.sw[i] += (w * w * (ty - this.sy[i]) + 2 * w * (vy * j - this.sw[i])) * h; this.sx[i] += this.sv[i] * h; this.sy[i] += this.sw[i] * h; } }
   }
   /** 몸이 겹쳐 등번호가 가려지지 않게 보이는 자리만 살짝 벌린다. 공을 가진 선수는 그대로 둔다 */
-  private apart(m: Match, x: Float32Array, y: Float32Array, min: number) {
+  /** 겹친 선수를 벌린 만큼. 두 선수가 스쳐 지나갈 때 좌우가 확 뒤집히지 않게 조금씩 따라간다 */ private gapX = new Float32Array(22); private gapY = new Float32Array(22);
+  private apart(m: Match, x: Float32Array, y: Float32Array, min: number, dt: number) {
+    const X = x.slice(), Y = y.slice(); this.part(m, x, y, min); const k = dt < 0 || dt > 1 ? 1 : 1 - Math.exp(-dt * 7);
+    for (let i = 0; i < 22; i++) { this.gapX[i] += (x[i] - X[i] - this.gapX[i]) * k; this.gapY[i] += (y[i] - Y[i] - this.gapY[i]) * k; x[i] = X[i] + this.gapX[i]; y[i] = Y[i] + this.gapY[i]; }
+  }
+  private part(m: Match, x: Float32Array, y: Float32Array, min: number) {
     const P = m.sides.flatMap((s) => s.ps); for (let n = 0; n < 3; n++) for (let i = 0; i < 22; i++) for (let j = i + 1; j < 22; j++) { if (P[i].off || P[j].off) continue; let dx = x[j] - x[i], dy = y[j] - y[i]; const d = Math.hypot(dx, dy); if (d >= min) continue; if (d < 0.4) { const a = i * 2.4 + j, k = 1 - d / 0.4; dx += Math.cos(a) * 0.4 * k; dy += Math.sin(a) * 0.4 * k; }
       const l = Math.hypot(dx, dy) || 1, q = (min - d) * 0.5, a = P[i] === m.owner ? 0 : P[j] === m.owner ? 1 : 0.5; x[i] -= (dx / l) * q * a; y[i] -= (dy / l) * q * a; x[j] += (dx / l) * q * (1 - a); y[j] += (dy / l) * q * (1 - a); }
   }
@@ -113,6 +118,7 @@ export class Pitch {
     const c = this.c; c.textAlign = 'center'; c.textBaseline = 'top'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#0d1420d9'; c.fillStyle = '#fff';
     for (const [n, x, y, z] of this.tags) { c.font = `700 ${z}px "IBM Plex Sans KR","Malgun Gothic",sans-serif`; c.strokeText(n, x, y); c.fillText(n, x, y); } this.tags = [];
   }
+  /** 주심이 선수를 비켜 서는 속도. 한 번에 튀지 않게 조금씩 바뀐다 */ private duck = [0, 0];
   /** 심판과 부심, 벤치의 두 감독. 보기용이라 경기 계산에는 끼지 않는다 */
   private officials(m: Match, bx: number, by: number, px: (i: number) => number, py: (i: number) => number, r: number, at: number) {
     const f = this.ref, gap = at - this.lastT, dt = Math.min(6, Math.max(0, gap)), n = Math.max(1, Math.ceil(dt / 0.08)), h = dt / n; this.lastT = at;
@@ -120,12 +126,15 @@ export class Pitch {
     const pull = (v: number, x: number, to: number, top: number) => v + (Math.max(-top, Math.min(top, (to - x) * 0.85)) - v) * Math.min(1, h * 2.4), side = (d: number) => d / Math.sqrt(1 + d * d);
     // 화면을 직접 보러 가는 판정이면 옆줄 모니터로, 선수들이 따지면 그 자리에 선다
     const look = !!m.review && (m.review.what !== 'goal' || m.review.why === 'foul') && !!m.dead && m.dead.gone > 1.2 && m.dead.wait > 2.4, fuss = m.fuss && m.dead && !m.review && (m.tickN - m.fuss.at) * 0.2 < 4 ? m.fuss : null, fin = this.ex.at(0);
-    const tx = fin ? W / 2 : look ? W / 2 : fuss ? fuss.x : Math.max(12, Math.min(W - 12, bx - 9 * side((bx - W / 2) / 9 - 0.9))), ty = fin ? H / 2 - 18 : look ? H - 1.4 : fuss ? fuss.y : Math.max(9, Math.min(H - 9, by * 0.7 + H * 0.15 - 5 * side((by - H / 2) / 6 - 0.9)));
+    const D = m.dead && !m.review && !m.party ? m.dead : null, gx = D ? (D.team ? 0 : W) : 0, in1 = gx ? -1 : 1, post = D?.kind === 'penalty' ? [gx + in1 * 9, H / 2 - 9] : D?.kind === 'corner' ? [gx + in1 * 17, H / 2 + (by < H / 2 ? -11 : 11)] : null; // 페널티킥은 공 옆에서, 코너킥은 박스 모서리에서 지켜본다
+    const tx = fin ? W / 2 : look ? W / 2 : fuss ? fuss.x : post ? post[0] : Math.max(12, Math.min(W - 12, bx - 9 * side((bx - W / 2) / 9 - 0.9))), ty = fin ? H / 2 - 18 : look ? H - 1.4 : fuss ? fuss.y : post ? post[1] : Math.max(9, Math.min(H - 9, by * 0.7 + H * 0.15 - 5 * side((by - H / 2) / 6 - 0.9)));
     // 선수와 겹치지 않게 비켜 선다
     let ox = 0, oy = 0; const room = (r / this.k) * 2.6; m.sides.forEach((s, t) => s.ps.forEach((p, i) => { if (p.off) return; const dx = f.x - px(t * 11 + i), dy = f.y - py(t * 11 + i), d = Math.hypot(dx, dy); if (d < room) { const q = ((room - d) / room) * 9; ox += d > 0.05 ? (dx / d) * q : q; oy += d > 0.05 ? (dy / d) * q : 0; } }));
-    const xs = (t: number) => m.sides[t].ps.map((p, i) => (p.off ? NaN : px(t * 11 + i))).filter((v) => v === v).sort((a, b) => a - b); const L = xs(0)[1] ?? 0, R = xs(1).at(-2) ?? W; const t0 = Math.min(W / 2, L, bx), t1 = Math.max(W / 2, R, bx); for (let i = 0; i < n; i++) { f.vx = pull(f.vx, f.x, tx, look ? 8 : 6.5); f.vy = pull(f.vy, f.y, ty, look ? 8 : 6.5); f.v0 = pull(f.v0, f.l0, t0, 7.5); f.v1 = pull(f.v1, f.l1, t1, 7.5); f.x += (f.vx + ox) * h; f.y += (f.vy + oy) * h; f.l0 += f.v0 * h; f.l1 += f.v1 * h; }
+    const xs = (t: number) => m.sides[t].ps.map((p, i) => (p.off ? NaN : px(t * 11 + i))).filter((v) => v === v).sort((a, b) => a - b); const L = xs(0)[1] ?? 0, R = xs(1).at(-2) ?? W; const t0 = Math.min(W / 2, L, bx), t1 = Math.max(W / 2, R, bx); for (let i = 0; i < n; i++) { f.vx = pull(f.vx, f.x, tx, look ? 8 : 6.5); f.vy = pull(f.vy, f.y, ty, look ? 8 : 6.5); f.v0 = pull(f.v0, f.l0, t0, 7.5); f.v1 = pull(f.v1, f.l1, t1, 7.5); this.duck[0] += (ox - this.duck[0]) * Math.min(1, h * 3.5); this.duck[1] += (oy - this.duck[1]) * Math.min(1, h * 3.5); f.x += (f.vx + this.duck[0]) * h; f.y += (f.vy + this.duck[1]) * h; f.l0 += f.v0 * h; f.l1 += f.v1 * h; }
     const yl = '#ffe326', k = this.k; this.disc(this.X(f.x), this.Y(f.y), r * 0.78, yl, '#111', '', '#111'); this.disc(this.X(f.l1), this.Y(-1.5), r * 0.7, yl, '#111', '', '#111'); this.disc(this.X(f.l0), this.Y(H + 1.5), r * 0.7, yl, '#111', '', '#111');
     const c = this.c; c.strokeStyle = '#111'; c.lineWidth = 2; for (const [x, y, s] of [[f.l1, -1.5, 1], [f.l0, H + 1.5, 1], [f.x, f.y, 0]] as const) { const X = this.X(x), Y = this.Y(y), q = r * 0.34; c.beginPath(); if (s) { c.moveTo(X - q * 0.5, Y + q); c.lineTo(X - q * 0.5, Y - q); c.lineTo(X + q, Y - q * 0.4); c.lineTo(X - q * 0.5, Y); } else { c.arc(X - q * 0.1, Y + q * 0.1, q * 0.6, 0, 7); c.moveTo(X, Y - q * 0.4); c.lineTo(X + q, Y - q * 0.8); } c.stroke(); }
+    // 오프사이드: 그쪽 부심이 깃발을 번쩍 든다
+    const o = m.events.at(-1); if (o?.kind === 'offside' && m.dead && m.t - o.t < 16) { const low = o.team === 1, X = this.X(low ? f.l0 : f.l1), Y = this.Y(low ? H + 1.5 : -1.5), q = r * 1.15, wave = Math.sin(performance.now() / 90) * q * 0.12, up = low ? -1 : 1, y1 = Y + up * r * 0.7, y2 = Y + up * (r * 0.7 + q * 1.5); c.strokeStyle = '#fff'; c.lineWidth = Math.max(2, r * 0.16); c.beginPath(); c.moveTo(X, y1); c.lineTo(X, y2); c.stroke(); c.beginPath(); c.moveTo(X, y2); c.lineTo(X + q * 1.15, y2 + wave); c.lineTo(X + q * 1.15, y2 - up * q * 0.75 + wave); c.lineTo(X, y2 - up * q * 0.75); c.closePath(); c.fillStyle = '#ff4b2b'; c.fill(); c.strokeStyle = '#ffe326'; c.lineWidth = 1.5; c.stroke(); }
     if (m.review || this.ex.sign > 0) this.tv(this.X(f.x), this.Y(f.y), r, !!m.review, look);
     this.ex.mgr.forEach((b, t) => { const x = this.X(b.x), y = this.Y(b.y) - b.hop * r; if (b.hop) this.arms(x, y, r * 0.74, { a: [-2.1, -1.04], len: 1, hop: 0, dx: 0 }, ['#2a3245', '#fff']); this.disc(x, y, r * 0.74, '#2a3245', '#fff', 'M', kit(m, t)[0]); }); this.board(m, r);
     // 카드를 꺼내 든 순간
@@ -145,6 +154,12 @@ export class Pitch {
   private arms(x: number, y: number, r: number, q: Pose, col: readonly string[]) {
     if (!q.a) return; const c = this.c; c.lineCap = 'round'; for (const a of q.a) { const cx = Math.cos(a), cy = Math.sin(a), x0 = x + cx * r * 0.6, y0 = y + cy * r * 0.6, d = r * (1 + q.len * 0.72), x1 = x + cx * d, y1 = y + cy * d; for (const [w, s] of [[0.58, '#fff'], [0.38, col[0]]] as const) { c.strokeStyle = s; c.lineWidth = r * w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); } c.fillStyle = '#e0b48f'; c.strokeStyle = '#0d142080'; c.lineWidth = 1; c.beginPath(); c.arc(x1 + cx * r * 0.12, y1 + cy * r * 0.12, r * 0.23, 0, 7); c.fill(); c.stroke(); } c.lineCap = 'butt';
   }
+  /** 다리 하나: 바지와 양말, 축구화 */
+  private leg(x: number, y: number, r: number, a: number, s: number, col: readonly string[]) {
+    if (s <= 0.05) return; const c = this.c, cx = Math.cos(a), cy = Math.sin(a), d = r * (1 + 0.85 * s); c.lineCap = 'round'; for (const [w, q] of [[0.56, '#fff'], [0.38, col[0]]] as const) { c.strokeStyle = q; c.lineWidth = r * w; c.beginPath(); c.moveTo(x + cx * r * 0.6, y + cy * r * 0.6); c.lineTo(x + cx * d, y + cy * d); c.stroke(); } c.fillStyle = '#16181d'; c.strokeStyle = '#fff'; c.lineWidth = 1; c.beginPath(); c.ellipse(x + cx * d, y + cy * d, r * 0.34, r * 0.22, a, 0, 7); c.fill(); c.stroke(); c.lineCap = 'butt';
+  }
+  /** 쓰러진 선수의 두 다리 */
+  private legs(x: number, y: number, r: number, col: readonly string[]) { this.leg(x, y, r, 1.25, 1, col); this.leg(x, y, r, 1.9, 0.8, col); }
   /** 무릎 슬라이딩이 잔디에 남긴 자국 */
   private scuffs(m: Match, px: (i: number) => number, py: (i: number) => number, r: number) {
     const g = partying(m); if (!g || (g.kind !== 'slide' && !(g.kind === 'pile'))) { this.slid = []; return; } const i = m.sides[g.team].ps.findIndex((p) => p.d.id === g.p), u = (m.tickN - g.at) * 0.2; if (i < 0) return; const x = px(g.team * 11 + i), y = py(g.team * 11 + i), l = this.slid.at(-1), end = g.team ? 105 - x : x;
@@ -152,8 +167,10 @@ export class Pitch {
   }
   /** 걸어 나가는 선수와 의료진 */
   private walk(m: Match, r: number) {
-    const c = this.c; for (const w of this.ex.walkers) { const x = this.X(w.x), y = this.Y(w.y); if (w.kind === 'medic') { this.disc(x, y, r * 0.74, '#f4f1e8', '#c8282b', '', '#c8282b'); c.fillStyle = '#c8282b'; const q = r * 0.4; c.fillRect(x - q, y - q * 0.32, q * 2, q * 0.64); c.fillRect(x - q * 0.32, y - q, q * 0.64, q * 2); continue; }
-      const col = kit(m, w.gk ? w.team + 2 : w.team); c.globalAlpha = w.kind === 'red' ? 0.9 : 1; if (w.kind !== 'hurt') this.arms(x, y, r * 0.94, { a: w.kind === 'red' ? [2.15, 0.99] : [-0.2 + Math.sin(performance.now() / 110) * 0.35, Math.PI + 0.2 + Math.sin(performance.now() / 110) * 0.35], len: 0.6, hop: 0, dx: 0 }, col); this.disc(x, y, r * 0.94, col[0], col[1], w.no); if (w.kind === 'red') { c.fillStyle = '#e3262b'; c.strokeStyle = '#fff'; c.lineWidth = 1.2; c.fillRect(x + r * 0.62, y - r * 1.35, r * 0.62, r * 0.86); c.strokeRect(x + r * 0.62, y - r * 1.35, r * 0.62, r * 0.86); } c.globalAlpha = 1; }
+    const c = this.c, now = performance.now(); for (const t of [0, 1]) m.sides[t].wait.forEach((q, k) => { // 옆줄에서 몸을 풀며 교체를 기다리는 선수
+      const d = m.sides[t].bench.find((b) => b.id === q.i); if (!d) return; const col = kit(m, d.sub === 'Goalkeeper' ? t + 2 : t), s = this.ex.still ? 0 : Math.sin(now / 130 + k * 2), x = this.X(W / 2 + (t ? 1 : -1) * (3.3 + k * 1.7)), y = this.Y(H + 1.5) - Math.abs(s) * r * 0.22; this.arms(x, y, r * 0.94, { a: [-0.2 + s * 0.35, Math.PI + 0.2 + s * 0.35], len: 0.6, hop: 0, dx: 0 }, col); this.disc(x, y, r * 0.94, col[0], col[1], String(d.no || '')); });
+    for (const w of this.ex.walkers) { const x = this.X(w.x), y = this.Y(w.y); if (w.kind === 'medic') { this.disc(x, y, r * 0.74, '#f4f1e8', '#c8282b', '', '#c8282b'); c.fillStyle = '#c8282b'; const q = r * 0.4; c.fillRect(x - q, y - q * 0.32, q * 2, q * 0.64); c.fillRect(x - q * 0.32, y - q, q * 0.64, q * 2); continue; }
+      const col = kit(m, w.gk ? w.team + 2 : w.team); c.globalAlpha = w.kind === 'red' ? 0.9 : 1; if (w.kind !== 'hurt') this.arms(x, y, r * 0.94, { a: w.kind === 'red' ? [2.15, 0.99] : w.kind === 'out' ? [-1.57 - 0.16 - Math.abs(Math.sin(now / 150)) * 0.42, -1.57 + 0.16 + Math.abs(Math.sin(now / 150)) * 0.42] : [-0.2 + Math.sin(now / 110) * 0.35, Math.PI + 0.2 + Math.sin(now / 110) * 0.35], len: w.kind === 'out' ? 0.85 : 0.6, hop: 0, dx: 0 }, col); this.disc(x, y, r * 0.94, col[0], col[1], w.no); if (w.kind === 'red') { c.fillStyle = '#e3262b'; c.strokeStyle = '#fff'; c.lineWidth = 1.2; c.fillRect(x + r * 0.62, y - r * 1.35, r * 0.62, r * 0.86); c.strokeRect(x + r * 0.62, y - r * 1.35, r * 0.62, r * 0.86); } c.globalAlpha = 1; }
   }
   /** 대기심의 교체 판: 빨강이 나가고 초록이 들어온다 */
   private board(m: Match, r: number) {

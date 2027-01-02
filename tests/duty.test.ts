@@ -12,7 +12,7 @@ test('고른 키커가 실제로 차고, 나가면 다음 순서가 이어받는
   for (const [kind, y, k] of [['penalty', 34, 'pen'], ['corner', 0, 'cl'], ['corner', 68, 'cr']] as const) {
     const m = mk(), s = m.sides[0], pick = s.ps[2].d.id; expect(pick).not.toBe(usual(s, k).d.id);
     s.tac.duty = { [k]: pick }; expect(taker(m, kind, y)).toBe(pick);
-    s.ps[2].off = true; expect(dutyOf(s, k).d.id).toBe(usual(s, k).d.id); expect(dutyOf(s, k).off).toBe(false);
+    s.ps[2].off = s.ps[2].out = true; expect(dutyOf(s, k).d.id).toBe(usual(s, k).d.id); expect(dutyOf(s, k).off).toBe(false);
   }
 });
 test('실제 주장이 뛰면 주장을 맡고, 받은 전술에서는 아는 선수만 남긴다', () => {

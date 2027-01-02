@@ -9,17 +9,21 @@ const LEVEL: Record<Clip, number> = { bed: 1, sing: 0.5, goal1: 0.95, goal2: 1, 
 /** 소리가 터지기 전의 앞부분(초). 장면과 어긋나지 않게 건너뛴다 */
 const LEAD: Partial<Record<Clip, number>> = { goal1: 0.5, goal2: 0.45, ooh1: 0.9, ooh2: 0.35, miss: 0.6 };
 export type Cry = 'ooh' | 'miss' | 'boo';
+/** 소리 크기 단계. 한 단계 내리면 귀에 절반쯤으로 들린다 */
+export const VOLS: [string, number][] = [['끄기', 0], ['작게', 0.14], ['보통', 0.45], ['크게', 1]];
 export class Crowd {
   /** 친구가 들어오거나 준비했을 때의 짧은 두 음 */
   ding() { try { const x = new AudioContext(), t = x.currentTime; [660, 880].forEach((f, i) => { const o = x.createOscillator(), g = x.createGain(), s = t + i * 0.13; o.frequency.value = f; g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(0.12, s + 0.02); g.gain.exponentialRampToValueAtTime(0.001, s + 0.35); o.connect(g).connect(x.destination); o.start(s); o.stop(s + 0.4); }); setTimeout(() => void x.close(), 900); } catch { /* 소리를 못 내는 기기 */ } }
   on = false; ready = false; /** 마지막으로 낸 소리들. 시험에서 본다 */ log: string[] = [];
-  private x: AudioContext | null = null; private out: GainNode | null = null; private bed: GainNode | null = null; private song: GainNode | null = null; private buf = new Map<Clip, AudioBuffer>();
+  private x: AudioContext | null = null; private out: GainNode | null = null; private vol: GainNode | null = null; level = 2; private bed: GainNode | null = null; private song: GainNode | null = null; private buf = new Map<Clip, AudioBuffer>();
   private live: { k: Clip; g: GainNode; end: number }[] = []; private flip = 0; private busy = 0; private want = 0; private singAt = 0;
+  /** 크기를 정한다. 0이면 끈다. 파일을 받지 못하면 false */
+  async setLevel(n: number): Promise<boolean> { if (n) this.level = n; if (this.vol && n) this.vol.gain.setTargetAtTime(VOLS[n][1], this.x!.currentTime, 0.12); return n > 0 === this.on && this.ready === this.on ? true : this.toggle(n > 0); }
   /** 켜고 끈다. 파일을 받지 못하면 false */
   async toggle(v = !this.on): Promise<boolean> {
     this.on = v; if (!v) { this.out?.gain.setTargetAtTime(0, this.x!.currentTime, 0.15); setTimeout(() => { if (!this.on) void this.x?.suspend(); }, 700); return true; }
     try {
-      if (!this.x) { this.x = new AudioContext(); const c = this.x.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; this.out = this.x.createGain(); this.out.gain.value = 0; this.out.connect(c).connect(this.x.destination); }
+      if (!this.x) { this.x = new AudioContext(); const c = this.x.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; this.out = this.x.createGain(); this.out.gain.value = 0; this.vol = this.x.createGain(); this.vol.gain.value = VOLS[this.level][1]; this.out.connect(c).connect(this.vol).connect(this.x.destination); }
       const x = this.x; await x.resume(); if (!this.ready) { await Promise.all(CLIPS.map(async (k) => { const r = await fetch(`${import.meta.env.BASE_URL}snd/${k}.mp3`); if (!r.ok) throw new Error(k); this.buf.set(k, await x.decodeAudioData(await r.arrayBuffer())); })); this.ready = true; this.bed = this.loop('bed', 2.5); this.song = this.loop('sing', 2); }
       if (this.on) this.out!.gain.setTargetAtTime(0.9, x.currentTime, 0.5); return true;
     } catch { this.on = false; return false; }

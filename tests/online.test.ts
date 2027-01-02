@@ -38,7 +38,7 @@ test('경기 전 대화 시간에는 시계가 멈추고, 둘 다 준비하거�
 });
 test('지시가 오가도 두 화면과 다시 들어온 화면의 경기가 같다', () => {
   const p = pair(); kick(p); p.cmd(0, { k: 'talk', tone: 'fire', v: 3 }); p.cmd(1, { k: 'talk', tone: 'calm', v: 9 }); p.say(0, { k: 'ready', on: true }); p.say(1, { k: 'ready', on: true }); p.wait(20000); p.c[0].run();
-  const t = copy(p.c[0].m!.sides[0].tac); t.out.line = 5; t.mentality = 5; p.cmd(0, { k: 'tac', tac: t }); p.say(0, { k: 'set', speed: 3 }); p.wait(9000); p.c[1].run(); const s = p.c[1].m!.sides[1]; p.cmd(1, { k: 'sub', o: s.ps[9].d.id, i: s.bench.find((b) => b.sub !== 'Goalkeeper')!.id }); p.wait(15000);
+  const t = copy(p.c[0].m!.sides[0].tac); t.out.line = 5; t.mentality = 5; p.cmd(0, { k: 'tac', tac: t }); p.say(0, { k: 'set', speed: 3 }); p.wait(9000); p.c[1].run(); const s = p.c[1].m!.sides[1]; p.cmd(1, { k: 'sub', o: s.ps[9].d.id, i: s.bench.find((b) => b.sub !== 'Goalkeeper')!.id }); p.wait(45000); // 경기가 멈춰야 바뀐다
   p.room.leave(1, 1e9); p.c[2].on({ k: 'split' }); p.room.receive(2, JSON.stringify({ k: 'join', token: 'bb', name: '나' }), 1e9); for (const c of p.c) c.run();
   expect(p.c[0].tick).toBeGreaterThan(800); expect(p.c[0].m!.sides[0].tac.out.line).toBe(5); expect(p.c[1].m!.sides[1].subs).toBe(4); expect(p.c[0].m!.sum()).toBe(p.c[1].m!.sum()); expect(p.c[2].tick).toBe(p.c[0].tick); expect(p.c[2].m!.sum()).toBe(p.c[0].m!.sum());
 });

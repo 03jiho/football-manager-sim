@@ -18,7 +18,7 @@ export function specials(m: Match, team: 0 | 1, when: When): Special[] {
   const ex = former(m, team)[0];
   if (ex) { const n = last(ex.d); if (when === 'pre') out.push({ tone: 'trust', tag: `${n}의 전 소속팀`, who: ex.d.id, answer: '(잠깐 생각하다가) 잘 아는 팀이에요. 맡겨 주세요.', lines: [`${n}, 상대 팀은 네가 제일 잘 알잖아. 오늘 네 활약을 기대한다.`] });
     else if (when === 'full' && ex.goals) out.push({ tone: 'praise', tag: `${n}, 전 소속팀 상대로 득점`, who: ex.d.id, answer: '(멋쩍게 웃는다) 기분이 묘하네요.', lines: [`${n}, 옛 동료들 앞에서 정말 잘했어. 다들 박수!`] });
-    else if (when === 'half' && !ex.goals) out.push({ tone: 'demand', tag: `${n}의 전 소속팀`, who: ex.d.id, answer: '후반에 꼭 보여드리겠습니다.', lines: [`${n}, 상대 수비의 약점은 네가 잘 알지? 동료들한테 알려 주고 직접 노려 봐.`] }); }
+    else if (when === 'half' && !ex.goals && ex.role !== 'GK') out.push({ tone: 'demand', tag: `${n}의 전 소속팀`, who: ex.d.id, answer: '후반에 꼭 보여드리겠습니다.', lines: [`${n}, 상대 수비의 약점은 네가 잘 알지? 동료들한테 알려 주고 직접 노려 봐.`] }); }
   const lost = S.ps.filter((p) => p.off).length, gone = O.ps.filter((p) => p.off).length;
   if (when === 'half' && lost > gone) out.push({ tone: 'trust', tag: '한 명 적은 상황', lines: ['한 명이 없어도 괜찮아. 서로 한 발씩만 더 뛰어 주자.'] });
   else if (when === 'half' && gone > lost) out.push({ tone: 'demand', tag: '한 명 많은 상황', lines: ['상대는 한 명이 없어. 공을 넓게 돌리면 반드시 비는 선수가 나온다.'] });

@@ -23,7 +23,7 @@ const SHORT: Kind[] = ['calm', 'quiet'];
 export function makeParty(m: Match, team: 0 | 1, id: number, assist: number, pen: boolean, used: Kind[]): Party {
   const s = m.sides[team], hero = s.ps.find((q) => q.d.id === id) ?? s.ps[10], a = s.st.goals, b = m.sides[1 - team].st.goals, gap = a - b, late = m.t > 5160, led = m.led[1 - team];
   let h = Math.imul(id ^ 0x9e3779b9, 2654435761) ^ Math.imul(m.tickN + 11, 1597334677); h = Math.imul(h ^ (h >>> 15), 2246822519); const u = ((h ^ (h >>> 13)) >>> 0) / 4294967296;
-  const mates = s.ps.filter((q, i) => i && q !== hero && !q.off && q.hurt !== 2).sort((x, y) => hypot(x.x - hero.x, x.y - hero.y) - hypot(y.x - hero.x, y.y - hero.y)), helper = mates.find((q) => q.d.id === assist);
+  const mates = s.ps.filter((q, i) => i && q !== hero && !q.out).sort((x, y) => hypot(x.x - hero.x, x.y - hero.y) - hypot(y.x - hero.x, y.y - hero.y)), helper = mates.find((q) => q.d.id === assist);
   const old = !m.sides[0].data.draft && !!hero.d.prev && hero.d.prev !== CLUB[s.data.id] && hero.d.prev === CLUB[m.sides[1 - team].data.id], sign = SIGN[hero.d.en];
   let kind: Kind;
   if (gap < 0) kind = gap < -1 && m.t > 4500 ? 'quiet' : 'grab';

@@ -20,6 +20,6 @@ export async function resultCard(d: CardData): Promise<HTMLCanvasElement> {
   const L = d.shots.filter((q) => q.end !== 'off').sort((a, b) => Number(a.end === 'goal') - Number(b.end === 'goal')), at = (s: Shot) => [px + k * (s.team ? s.x : 105 - s.x), py + k * (s.team ? s.y : 68 - s.y)], used: [number, number][] = [];
   for (const s of L) { const [x, y] = at(s); dot(x, y, 6 + Math.sqrt(s.xg) * 18, s.team, s.end); }
   for (const s of L) if (s.end === 'goal') { const [x, y] = at(s), r = 10 + Math.sqrt(s.xg) * 18, tx = x + (s.team ? -r : r); let ty = y + 9; for (let i = 0; i < 8 && used.some(([a, b]) => Math.abs(a - tx) < 56 && Math.abs(b - ty) < 27); i++) ty += 27; used.push([tx, ty]); c.lineJoin = 'round'; c.lineWidth = 7; c.strokeStyle = '#16302a'; c.textAlign = s.team ? 'right' : 'left'; c.font = `700 26px ${F}`; const w = `${clockOf(s.t, s.h)}'`; c.strokeText(w, tx, ty); text(w, tx, ty, 26, { w: 700, al: s.team ? 'right' : 'left', c: '#f5c044' }); }
-  for (const t of [0, 1]) text(`${d.names[t]} 슛 ${L.filter((s) => s.team === t).length}`, px + (t ? 264 : 236), py + 36, 26, { w: 600, al: t ? 'left' : 'right', max: 190 });
+  for (const t of [0, 1]) text(`${d.names[t]} 슛 ${L.filter((s) => s.team === t && !s.own).length}`, px + (t ? 264 : 236), py + 36, 26, { w: 600, al: t ? 'left' : 'right', max: 190 });
   text(d.best, 56, N - 80, 32, { w: 600, max: 640 }); text(d.sub, 56, N - 38, 26, { c: DIM, max: 640 }); text(d.host, N - 56, N - 38, 26, { al: 'right', c: DIM, max: 320 }); return v;
 }

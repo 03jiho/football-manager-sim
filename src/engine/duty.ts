@@ -13,11 +13,11 @@ export const DUTIES: Record<Duty, { name: string; attrs: [Attr, number][]; note:
 export const dutyScore = (p: P, k: Duty) => DUTIES[k].attrs.reduce((a, [q, w]) => a + p.a[q] * w, 0);
 /** 지침을 빼고 정해지는 담당 */
 export function usual(s: Side, k: Duty): P {
-  const on = s.ps.filter((p, i) => !p.off && (i || k === 'cap')), r = s.data.duty, l = r ? (k === 'cap' ? r.cap : k === 'pen' ? r.pen : k[0] === 'f' ? r.fk : r.cor) : [];
-  const best = on.reduce((a, b) => (dutyScore(b, k) > dutyScore(a, k) ? b : a));
+  const on = s.ps.filter((p, i) => !p.out && (i || k === 'cap')), r = s.data.duty, l = r ? (k === 'cap' ? r.cap : k === 'pen' ? r.pen : k[0] === 'f' ? r.fk : r.cor) : [];
+  const val = (p: P) => dutyScore(p, k) + (k === 'pen' && ['ST', 'AM', 'LW', 'RW'].includes(p.role) ? 2 : 0), best = on.reduce((a, b) => (val(b) > val(a) ? b : a)); // 페널티킥은 비슷하면 공격수가 찬다
   // 첫 번째 키커는 그대로 따르고, 대신 차는 선수는 가장 잘 차는 선수보다 많이 떨어지면 맡기지 않는다
   for (const id of l) { const p = on.find((q) => q.d.id === id); if (p && (k === 'cap' || id === l[0] || dutyScore(p, k) > dutyScore(best, k) - 5)) return p; }
   return best;
 }
 /** 지금 이 일을 맡은 선수. 고른 선수가 나갔으면 다음 순서가 이어받는다 */
-export function dutyOf(s: Side, k: Duty): P { const id = s.tac.duty?.[k]; return (id && s.ps.find((p, i) => p.d.id === id && !p.off && (i || k === 'cap'))) || usual(s, k); }
+export function dutyOf(s: Side, k: Duty): P { const id = s.tac.duty?.[k]; return (id && s.ps.find((p, i) => p.d.id === id && !p.out && (i || k === 'cap'))) || usual(s, k); }

@@ -29,7 +29,7 @@ export class Coach {
   private tips(m: Match, now: Mark): Tip[] {
     const A = m.sides[this.me], B = m.sides[1 - this.me], T = A.tac, out: Tip[] = [], min = m.t / 60, diff = A.st.goals - B.st.goals, on = A.ps.filter((p) => !p.off), old = [...this.log].reverse().find((q) => now.t - q.t >= 840) ?? this.log[0] ?? now, span = now.t - old.t;
     const tac = (f: (t: Tactic) => void) => { const t = copy(T); f(t); return t; };
-    const swap = (p: P) => { const gk = p === A.ps[0], b = [...A.bench].filter((d) => (d.sub === 'Goalkeeper') === gk).sort((x, y) => y.ca * fit(y, p.role) - x.ca * fit(x, p.role))[0]; return b && m.canSub(A) && fit(b, p.role) > 0.6 ? b : null; };
+    const swap = (p: P) => { const gk = p === A.ps[0], b = [...A.bench].filter((d) => !A.wait.some((q) => q.i === d.id) && (d.sub === 'Goalkeeper') === gk).sort((x, y) => y.ca * fit(y, p.role) - x.ca * fit(x, p.role))[0]; return b && m.canSub(A) && !A.wait.some((q) => q.o === p.d.id) && fit(b, p.role) > 0.6 ? b : null; };
     const change = (key: string, w: number, p: P, why: string) => { const b = swap(p); if (b) out.push({ key, w, text: `${why} ${j(name(b), '으로', '로').replace(/([가-힣])으로$/, (q, c: string) => ((c.charCodeAt(0) - 0xac00) % 28 === 8 ? c + '로' : q))} 바꾸시죠.`, label: `${name(b)} 투입`, sub: { o: p.d.id, i: b.id } }); };
     for (const p of on) if (p.hurt === 2) change('hurt' + p.d.id, 10, p, `${j(name(p.d), '이', '가')} 더 뛸 수 없습니다.`); else if (p.hurt === 1) change('hurt' + p.d.id, 6, p, `${j(name(p.d), '이', '가')} 다리를 절뚝거립니다.`);
     if (min > 54) { const tired = on.filter((p) => p !== A.ps[0] && p.energy < 64).sort((a, b) => a.energy - b.energy)[0]; if (tired) change('tired' + tired.d.id, 4 + (64 - tired.energy) * 0.1, tired, `${j(name(tired.d), '이', '가')} 발이 무거워졌습니다.`); }
