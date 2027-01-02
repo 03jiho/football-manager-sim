@@ -31,7 +31,7 @@ export class DraftView {
     this.root.querySelector<HTMLElement>('#db')!.style.transform = `scaleX(${Math.min(1, left / d.sec)})`; if (left <= 0 && !this.locked) this.pick(this.fallback());
   }
   private info(p: PlayerData | undefined) {
-    const { esc, img, star, crest } = this.k, me = this.st.you; if (!p) return `<div class="dinf none"><p>왼쪽에서 선수를 누르면 능력치가 여기에 나옵니다.</p></div>`;
+    const { esc, img, star, crest } = this.k, me = this.st.you; if (!p) return `<div class="dinf none"><p>선수를 누르면 능력치가 여기에 나옵니다.</p></div>`;
     const inSet = this.mine.includes(p), no = inSet && !this.can(p), gk = p.sub === 'Goalkeeper', picked = this.locked && this.sel === p.id;
     return `<div class="dinf"><div class="dih">${img(p)}<div><b>${esc(p.name)}</b><span>${POSN[p.sub] ?? ''}, 만 ${age(p)}세, ${p.foot === 'left' ? '왼발' : p.foot === 'both' ? '양발' : '오른발'}, ${p.h}cm</span><span class="dcl">${crest(this.clubs.get(p.id)!, 18)}${star(p.ca)}</span></div></div>
       <div class="attrs">${KEYS[lineOfPlayer(p)].map((a) => `<div><span>${KO[a]}</span><span class="${p.attrs[a] >= 16 ? 'hi' : p.attrs[a] <= 7 ? 'lo' : ''}">${p.attrs[a]}</span></div>`).join('')}</div><p class="note">${traitsOf(p).slice(0, 3).map((t) => TRAITS[t].name).join(', ')}</p>

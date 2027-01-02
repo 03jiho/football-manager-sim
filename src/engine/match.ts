@@ -824,7 +824,7 @@ export class Match {
       return this.check({ what: 'red', team: f, keep: this.rnd() < 0.4, p: o.d.id, a: p.d.id, head: false, set: false, x: p.x, y: p.y }, 'VAR이 가동됩니다. 레드카드 여부를 확인합니다.');
     }
     if (this.rnd() < ((danger ? 0.2 : 0.075) + Math.min(0.24, (o.fouls - 1) * 0.08) + (o.a.aggression - 11) * 0.007) * (o.cards ? 0.24 : 1) && !(gk && o.cards)) {
-      card = o.cards ? 'red' : 'yellow'; o.cards++; S.st.yellow++; if (o.cards === 2) { S.st.red++; o.off = true; this.fuss = { team: f, x: p.x, y: p.y, at: this.tickN }; this.ev(f, 'red', `${o.d.name}, 두 번째 옐로카드! 퇴장입니다!`, o.x, o.y, 0, o.d.id); } else this.ev(f, 'yellow', `${o.d.name}, ${this.since < 7 && danger ? '전술적인 파울로 역습을 끊습니다. 옐로카드!' : danger ? '위험한 위치에서 상대를 잡아당깁니다. 옐로카드입니다.' : this.rnd() < 0.5 ? '태클이 늦었습니다. 옐로카드입니다.' : '깊은 태클! 주심이 옐로카드를 꺼내 듭니다.'}`, o.x, o.y);
+      card = o.cards ? 'red' : 'yellow'; o.cards++; S.st.yellow++; if (o.cards === 2) { S.st.red++; o.off = true; this.fuss = { team: f, x: p.x, y: p.y, at: this.tickN }; this.ev(f, 'red', `${o.d.name}, 두 번째 옐로카드! 퇴장입니다!`, o.x, o.y, 0, o.d.id); } else this.ev(f, 'yellow', `${o.d.name}, ${this.since < 7 && danger ? '전술적인 파울로 역습을 끊습니다. 옐로카드!' : danger ? this.line('위험한 위치에서 상대를 잡아당깁니다. 옐로카드입니다.', '골문 가까이에서 발을 걸었습니다. 옐로카드입니다.', '돌파하려는 상대를 몸으로 막아섭니다. 주심이 옐로카드를 꺼냅니다.') : this.rnd() < 0.5 ? '태클이 늦었습니다. 옐로카드입니다.' : '깊은 태클! 주심이 옐로카드를 꺼내 듭니다.'}`, o.x, o.y);
     } else { const A = o.d.name, B = p.d.name; this.ev(f, 'foul', this.line(`${A}의 파울입니다.`, `휘슬이 울립니다. ${A}의 반칙입니다.`, `${A}, ${B}의 발을 걸었습니다. 파울입니다.`, `${A}의 태클이 늦었습니다. 프리킥입니다.`, `${A}, ${B}의 유니폼을 잡아당깁니다. 파울입니다.`, `${B}의 발이 공에 먼저 닿았습니다. ${A}의 파울입니다.`, `${A}, 몸싸움이 과했다는 판정입니다.`), o.x, o.y); }
     if (box) {
       this.ev(t, 'penalty', `페널티킥! ${o.d.name}의 반칙, ${p.d.name} 넘어집니다!`, o.x, o.y); this.fuss = { team: f, x: p.x, y: p.y, at: this.tickN }; const v = this.rnd();
@@ -865,7 +865,7 @@ export class Match {
   /** 골이 만들어진 과정 한마디 */
   private made(k: NonNullable<Flight['shot']>['from'], a: P | null): string {
     const A = a?.d.name; if (A && this.via?.p === a) { if (k === '컷백') return `${A}의 컷백을 놓치지 않았습니다.`; if (k === '얼리 크로스') return `${A}의 얼리 크로스가 정확했습니다.`; if (k === '크로스') return `${A}의 크로스를 마무리합니다.`; if (k === '낮은 크로스') return `${A}의 낮은 크로스를 밀어 넣습니다.`; if (k === '스루패스') return `${A}의 스루패스가 수비를 무너뜨렸습니다.`; if (k === '원투 패스') return `${A}${jong(A) ? '과' : '와'} 주고받아 길을 열었습니다.`; if (k === '롱스로인') return `${A}의 롱스로인에서 나온 골입니다.`; if (k === '방향 전환') return `${A}의 긴 패스가 기회를 만들었습니다.`; }
-    const how = k === '흘러나온 공' ? '흘러나온 공을 놓치지 않았습니다.' : k === '단독 돌파' ? '혼자 수비를 제치고 만들어 낸 골입니다!' : k === '중거리' ? '먼 거리에서 꽂아 넣습니다!' : k === '역습' ? '빠른 역습이 통했습니다.' : k === '일대일' ? '골키퍼와의 일대일을 놓치지 않습니다.' : ''; return [A ? `${A}의 도움.` : '', how].filter(Boolean).join(' ');
+    const how = k === '흘러나온 공' ? (A ? '세컨드볼 상황을 골로 연결합니다.' : '흘러나온 공을 놓치지 않았습니다.') : k === '단독 돌파' ? (A ? '수비를 제치고 골망을 흔듭니다!' : '혼자 수비를 제치고 만들어 낸 골입니다!') : k === '중거리' ? '먼 거리에서 꽂아 넣습니다!' : k === '역습' ? '빠른 역습이 통했습니다.' : k === '일대일' ? '골키퍼와의 일대일을 놓치지 않습니다.' : ''; return [A ? `${A}의 도움.` : '', how].filter(Boolean).join(' ');
   }
   /** 걷어내려던 공이 자기 골문으로 들어갔다 */
   private ownGoal(t: 0 | 1, o: P, by: P) {
